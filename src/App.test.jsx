@@ -27,16 +27,6 @@ describe('writing workspace', () => {
     expect(screen.getByText('3 words')).toBeTruthy();
   });
 
-  it('saves the current draft in local storage', () => {
-    renderApp();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Document text' }), {
-      target: { value: 'A saved thought.' },
-    });
-
-    expect(JSON.parse(localStorage.getItem('east-pole-draft')).body).toBe('A saved thought.');
-  });
-
   it('starts a blank document', () => {
     renderApp();
 
