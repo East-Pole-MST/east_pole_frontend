@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export default function WriterPage() {
-  const [document, setDocument] = useState(readDraft);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(document));
-  }, [document]);
-
+  const [document, setDocument] = useState({ title: 'Untitled', body: '' });
   const words = document.body.trim() ? document.body.trim().split(/\s+/).length : 0;
 
   function updateDocument(field, value) {
