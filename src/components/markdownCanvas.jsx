@@ -1,10 +1,8 @@
-//This is the base markdown component, this will be the canvas basically
-
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 
-export default function MarkdownCanvas() {
+export default function MarkdownCanvas({ content = '', editable = true }) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -12,7 +10,14 @@ export default function MarkdownCanvas() {
         html: false,
       }),
     ],
-    content: '',
+    content,
+    contentType: 'markdown',
+    editable,
+    editorProps: {
+      attributes: {
+        'aria-label': 'Document content',
+      },
+    },
   });
 
   return (
