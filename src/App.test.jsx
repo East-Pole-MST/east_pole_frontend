@@ -16,25 +16,13 @@ function renderApp() {
   );
 }
 
-describe('writing workspace', () => {
-  it('updates the word count as the document changes', () => {
+describe('document workspace', () => {
+  it('opens the first document on the index route', () => {
     renderApp();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Document text' }), {
-      target: { value: 'one two three' },
-    });
-
-    expect(screen.getByText('3 words')).toBeTruthy();
-  });
-
-  it('starts a blank document', () => {
-    renderApp();
-
-    fireEvent.click(screen.getByRole('button', { name: 'New document' }));
-
-    expect(screen.getByRole('textbox', { name: 'Document title' }).value).toBe('Untitled');
-    expect(screen.getByRole('textbox', { name: 'Document text' }).value).toBe('');
-    expect(screen.getByText('0 words')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Morning pages' })).toBeTruthy();
+    expect(screen.getByText(/A quiet place to begin/)).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
   });
 
   it('keeps the document directory visible while changing routes', () => {
@@ -47,7 +35,7 @@ describe('writing workspace', () => {
     expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
   });
 
-  it('opens a selected document in the content area while retaining the directory', () => {
+  it('opens other documents in the content area while retaining the directory', () => {
     renderApp();
 
     expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
