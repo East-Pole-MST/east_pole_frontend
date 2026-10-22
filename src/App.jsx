@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 
 const STORAGE_KEY = 'east-pole-draft';
 const DEFAULT_DOCUMENT = {
@@ -15,7 +16,37 @@ function readDraft() {
   }
 }
 
-function App() {
+function AppLayout() {
+  return (
+    <div className="app-shell">
+      <aside className="sidebar" aria-label="Main navigation">
+        <Link className="sidebar-brand" to="/" aria-label="East Pole home">
+          <span className="wordmark-mark" aria-hidden="true">E</span>
+          <span>east pole</span>
+        </Link>
+        <nav className="directory-nav" aria-label="Directory tree">
+          <ul className="directory-tree">
+            <li>
+              <details open>
+                <summary>Workspace</summary>
+                <ul>
+                  <li><NavLink to="/" end>Writing desk</NavLink></li>
+                  <li><NavLink to="/documents">Documents</NavLink></li>
+                  <li><NavLink to="/settings">Settings</NavLink></li>
+                </ul>
+              </details>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+      <main className="route-content">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+function WriterPage() {
   const [document, setDocument] = useState(readDraft);
 
   useEffect(() => {
@@ -44,12 +75,8 @@ function App() {
   }
 
   return (
-    <main className="desk">
+    <div className="desk">
       <header className="topbar">
-        <a className="wordmark" href="/" aria-label="East Pole home">
-          <span className="wordmark-mark" aria-hidden="true">E</span>
-          <span>east pole</span>
-        </a>
         <div className="save-state" role="status">
           <span className="save-dot" aria-hidden="true" />
           Saved on this device
@@ -106,7 +133,47 @@ function App() {
           </footer>
         </article>
       </section>
-    </main>
+    </div>
+  );
+}
+
+function DocumentsPage() {
+  return (
+    <section className="simple-page">
+      <h1>Documents</h1>
+      <p>Your saved draft is available on the Writing desk.</p>
+    </section>
+  );
+}
+
+function SettingsPage() {
+  return (
+    <section className="simple-page">
+      <h1>Settings</h1>
+      <p>Writing preferences will appear here.</p>
+    </section>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <section className="simple-page">
+      <h1>Page not found</h1>
+      <p>Choose a page from the sidebar to continue.</p>
+    </section>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<WriterPage />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }
 
