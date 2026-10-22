@@ -47,23 +47,42 @@ describe('writing workspace', () => {
     expect(screen.getByText('0 words')).toBeTruthy();
   });
 
-  it('keeps the sidebar visible while changing routes', () => {
+  it('keeps the document directory visible while changing routes', () => {
     renderApp();
 
-    fireEvent.click(screen.getByRole('link', { name: 'Documents' }));
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'My documents' }));
 
-    expect(screen.getByRole('heading', { name: 'Documents' })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Directory tree' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'My documents' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
   });
 
-  it('allows the directory folder to be collapsed and expanded', () => {
+  it('opens a selected document in the content area while retaining the directory', () => {
     renderApp();
 
-    const folder = screen.getByText('Workspace');
-    fireEvent.click(folder);
-    expect(folder.parentElement.open).toBe(false);
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+    expect(screen.getByText('Writing')).toBeTruthy();
+    expect(screen.getByText('Projects')).toBeTruthy();
 
-    fireEvent.click(folder);
-    expect(folder.parentElement.open).toBe(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Morning pages' }));
+
+    expect(screen.getByRole('heading', { name: 'Morning pages' })).toBeTruthy();
+    expect(screen.getByText(/A quiet place to begin/)).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Garden plan' }));
+
+    expect(screen.getByRole('heading', { name: 'Garden plan' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Spring' })).toBeTruthy();
+    expect(screen.getByText('Prepare the raised beds')).toBeTruthy();
+  });
+
+  it('shows the documents landing content from the directory root', () => {
+    renderApp();
+
+    fireEvent.click(screen.getByRole('link', { name: 'My documents' }));
+
+    expect(screen.getByRole('heading', { name: 'My documents' })).toBeTruthy();
+    expect(screen.getByText(/Select a document from the directory/)).toBeTruthy();
   });
 });
