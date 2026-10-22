@@ -2,9 +2,9 @@ import { useParams } from 'react-router-dom';
 import MarkdownCanvas from '../components/markdownCanvas.jsx';
 import { documentTree, findDocumentById } from '../mockData/markdownCard.js';
 
-export default function DocumentDetailsPage() {
-  const { documentId } = useParams();
-  const document = findDocumentById(documentTree, documentId);
+export default function DocumentDetailsPage({ documentId: defaultDocumentId }) {
+  const { documentId: routeDocumentId } = useParams();
+  const document = findDocumentById(documentTree, routeDocumentId ?? defaultDocumentId);
 
   if (!document) {
     return (
