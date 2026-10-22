@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { readDraft, STORAGE_KEY } from '../services/draftStorage.js';
 
 export default function WriterPage() {
   const [document, setDocument] = useState(readDraft);
