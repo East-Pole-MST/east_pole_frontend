@@ -1,15 +1,20 @@
-//This file contains the routes for the application. Each route is an object 
-// with a path, name, and element to render.
-//  The inNav property indicates whether the route should be 
-// included in the navigation menu.
-//How to add a new route:
-// 1. Import the component for the new route at the top of this file.
-// 2. Add a new object to the routes array with the following properties:
+import { Route, Routes } from 'react-router-dom';
+import AppLayout from '../components/AppLayout.jsx';
+import DocumentDetailsPage from '../pages/DocumentDetailsPage.jsx';
+import DocumentsPage from '../pages/DocumentsPage.jsx';
+import NotFoundPage from '../pages/NotFoundPage.jsx';
+import SettingsPage from '../pages/SettingsPage.jsx';
 
-import WriterPage from './pages/WriterPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
-
-export const routes = [
-  { path: '/', name: 'Writing desk', element: <WriterPage />, inNav: true },
-  { path: '/about', name: 'About', element: <AboutPage />, inNav: true },
-];
+export default function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<DocumentDetailsPage documentId="morning-pages" />} />
+        <Route path="documents" element={<DocumentsPage />} />
+        <Route path="documents/:documentId" element={<DocumentDetailsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
