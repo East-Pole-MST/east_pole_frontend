@@ -9,7 +9,16 @@ import { parseBackground } from '../documents/backgrounds.js';
 import { displayTitle, folderOptions } from '../documents/tree.js';
 import { useAutosave } from '../documents/useAutosave.js';
 import { clearBackground, getDocument, updateDocument } from '../services/documents.js';
-import { getImageUrls } from '../services/images.js';
+import {
+  getImageUrls,
+  IMAGE_FOLDERS,
+  IMAGE_TYPES,
+  imageName,
+  resolveImageSrc,
+  uploadImage,
+  uploadSrc,
+  validateImage,
+} from '../services/images.js';
 
 export default function DocumentDetailsPage() {
   const { documentId } = useParams();
@@ -101,6 +110,8 @@ function DocumentEditor({ document }) {
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [importing, setImporting] = useState(false);
   const [choosingBackground, setChoosingBackground] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(0);
+  const [imageProblem, setImageProblem] = useState(null);
   const [background, setBackground] = useState(document.background_image ?? null);
   const backgroundUrl = useBackgroundUrl(background);
   const [bookmarkFailed, setBookmarkFailed] = useState(false);
@@ -129,6 +140,36 @@ function DocumentEditor({ document }) {
     } catch {
       setBookmarkFailed(true);
     }
+  }
+
+  // Images go into the text where the cursor is. Each is uploaded to the user's own
+  // storage first; the editor then reports the new Markdown, which autosave saves.
+  async function insertImages(files) {
+    const images = Array.from(files);
+    const invalid = images.map(validateImage).find(Boolean);
+    if (invalid) {
+      setImageProblem(invalid);
+      return;
+    }
+
+    setImageProblem(null);
+    setUploadingImages((count) => count + images.length);
+    for (const file of images) {
+      try {
+        const path = await uploadImage(user.id, file, { folder: IMAGE_FOLDERS.document });
+        canvasRef.current?.insertImage({ src: uploadSrc(path), alt: imageName(path) });
+      } catch {
+        setImageProblem("Couldn't upload the image. Check your connection and try again.");
+      } finally {
+        setUploadingImages((count) => count - 1);
+      }
+    }
+  }
+
+  function handleImageInput(event) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length > 0) insertImages(files);
   }
 
   // Saved like any other change, so it shows "Saved" and can be retried.
@@ -192,8 +233,18 @@ function DocumentEditor({ document }) {
                 ))}
               </select>
             </label>
+            <label className={uploadingImages > 0 ? 'page-button file-button busy' : 'page-button file-button'}>
+              Insert image
+              <input
+                className="visually-hidden"
+                type="file"
+                accept={IMAGE_TYPES.join(',')}
+                multiple
+                onChange={handleImageInput}
+              />
+            </label>
             <button type="button" className="page-button" onClick={() => setImporting(true)}>
-              Import image
+              Read from image
             </button>
             <button
               type="button"
@@ -222,6 +273,16 @@ function DocumentEditor({ document }) {
             Couldn&apos;t delete this document. Check your connection and try again.
           </p>
         )}
+        {uploadingImages > 0 && (
+          <p className="document-notice" role="status">
+            Uploading {uploadingImages === 1 ? 'image' : `${uploadingImages} images`}…
+          </p>
+        )}
+        {imageProblem && (
+          <p className="document-error" role="alert">
+            {imageProblem}
+          </p>
+        )}
         {bookmarkFailed && (
           <p className="document-error" role="alert">
             Couldn&apos;t update the bookmark. Check your connection and try again.
@@ -237,7 +298,13 @@ function DocumentEditor({ document }) {
             autoFocus={document.title === 'Untitled' && document.content === ''}
           />
         </h1>
-        <MarkdownCanvas ref={canvasRef} content={document.content} onChange={handleContentChange} />
+        <MarkdownCanvas
+          ref={canvasRef}
+          content={document.content}
+          onChange={handleContentChange}
+          onImageFiles={insertImages}
+          resolveImageSrc={resolveImageSrc}
+        />
         {choosingBackground && (
           <BackgroundDialog
             userId={user.id}

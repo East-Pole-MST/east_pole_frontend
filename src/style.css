@@ -1122,6 +1122,35 @@ textarea:focus-visible {
   line-height: 1.9;
 }
 
+/* Images in the text. Private uploads show once their signed URL arrives. */
+.markdown-canvas img.document-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4em 0;
+  border-radius: 6px;
+}
+
+.markdown-canvas img.document-image.ProseMirror-selectednode {
+  outline: 3px solid var(--color-selection);
+  outline-offset: 3px;
+}
+
+.markdown-canvas img.document-image.loading {
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  background: var(--color-surface);
+}
+
+.markdown-canvas img.document-image.missing {
+  min-height: 48px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+
 .markdown-canvas .tiptap > :first-child {
   margin-top: 0;
 }
@@ -1396,7 +1425,7 @@ textarea:focus-visible {
   }
 }
 
-/* Import text from an image */
+/* Read from image: text recognized in an image (OCR) */
 .import-backdrop {
   position: fixed;
   inset: 0;
@@ -1613,6 +1642,29 @@ textarea:focus-visible {
 .background-upload {
   position: relative;
   justify-self: start;
+}
+
+/* A file picker that looks like a page button (the input inside is visually hidden). */
+.file-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.file-button.busy {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.document-notice {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .background-upload:focus-within {

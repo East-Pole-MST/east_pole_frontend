@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { recognizeImage, validateImageFile } from '../services/ocr.js';
 
-// Import flow: choose an image -> recognize text -> review the Markdown -> insert.
+// "Read from image": choose an image -> recognize text (OCR) -> review the Markdown -> insert.
+// It inserts the text only, never the image itself; "Insert image" does that.
 // Nothing reaches the document until the user confirms, and cancelling or any error
 // leaves the document untouched. One image at a time.
 //
@@ -91,7 +92,7 @@ export default function ImportImageDialog({ onInsert, onClose, hasContent = fals
   return (
     <div className="import-backdrop">
       <div className="import-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId}>Import text from an image</h2>
+        <h2 id={titleId}>Read text from an image</h2>
 
         <label className="import-field">
           <span>Image (PNG or JPEG, up to 1 MB)</span>
