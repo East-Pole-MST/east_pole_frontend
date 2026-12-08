@@ -1,6 +1,6 @@
 # East Pole
 
-East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents and organize them in folders. Everything is saved to their account in Supabase as they type.
+East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents, organize them in folders, and leave named **bookmarks** at the spots they want to return to. They can also turn a picture into text with **Import image**, which reads an image and inserts the result as Markdown. Everything is saved to their account in Supabase as they type.
 
 ## Requirements
 
@@ -54,6 +54,32 @@ Documents are rows in the `documents` table in Supabase: a title and Markdown co
 
 The `documents` and `folders` tables must exist in the Supabase project before this works. If it doesn't, the sidebar shows "Couldn't load your documents".
 
+Text in a picture can be brought into a document with **Import image** — see [Import text from an image](#import-text-from-an-image-ocr).
+
+## Bookmarks
+
+A bookmark is a named spot in a document, so a writer can come back to it without scrolling.
+
+- **Making one:** click in the text where you want to return to, then choose **Bookmark** at the top of the page and give it a name of up to 20 characters. It appears in the column on the right, and a blue dot appears in the page margin beside that line.
+- **The dots:** each dot sits at the right-hand edge of the page, level with its line, and is re-measured after every edit so it moves with the text as it reflows. Clicking a dot jumps to that bookmark, just like clicking its name in the column.
+- **Jumping:** click a name in the column. The page scrolls to the bookmark and the cursor moves there, so typing can carry on from that point.
+- **Removing:** the **×** beside a name deletes that bookmark. The text itself is never changed.
+- **Staying put:** a bookmark remembers a character offset plus the text that followed it, so it is found again after the text above it is edited. If the anchored text is deleted, the bookmark stays in the column but clicking it does nothing.
+- **Storage:** bookmarks are rows in the `bookmarks` table, defined in `east_pole_backend`'s migrations with Row-Level Security, so a writer only ever sees their own. Until that migration is deployed, the column reads "Bookmarks are unavailable." and adding one says "Bookmarks aren't set up on the server yet."
+- **Layout:** the document header and the bookmark column stay in place; only the document body scrolls, so the dots scroll with the lines they mark.
+- **Code:** `src/services/bookmarks.js` holds the queries, `src/documents/useBookmarks.js` keeps the list for the page, `src/components/bookmarkAnchors.js` turns the cursor into the stored coordinates, `src/components/markdownCanvas.jsx` measures each anchor and draws its dot in the margin, and `src/components/BookmarkRail.jsx` and `src/components/BookmarkNameDialog.jsx` are the column and the naming dialog.
+
+## Import text from an image (OCR)
+
+On a document page, **Import image** turns one PNG or JPEG into Markdown you can edit:
+
+1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
+2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
+3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
+4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
+
+The image is read by a third-party OCR service (OCR.space), so avoid private or sensitive pictures. Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
+
 ## Commands
 
 | Command | Purpose |
@@ -102,13 +128,3 @@ GitHub Actions runs the test suite and production build on pull requests targeti
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
 
-## Import text from an image (OCR)
-
-On a document page, **Import image** opens a dialog:
-
-1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
-2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
-3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
-4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
-
-Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
