@@ -39,7 +39,7 @@ const fakeAuth = vi.hoisted(() => {
 // database function, supporting the query chains that src/services/ uses.
 // Row-Level Security isn't modelled: every row belongs to the signed-in test user.
 const fakeDb = vi.hoisted(() => {
-  let tables = { documents: [], folders: [] };
+  let tables = { documents: [], folders: [], bookmarks: [] };
   let nextId = 1;
   const failures = {};
 
@@ -101,6 +101,7 @@ const fakeDb = vi.hoisted(() => {
       tables = {
         documents: seed.documents.map((row) => ({ ...row })),
         folders: seed.folders.map((row) => ({ ...row })),
+        bookmarks: (seed.bookmarks ?? []).map((row) => ({ ...row })),
       };
       nextId = 1;
       Object.keys(failures).forEach((op) => delete failures[op]);
