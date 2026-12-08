@@ -62,13 +62,14 @@ export default function DocumentDetailsPage() {
 
 function DocumentEditor({ document }) {
   const navigate = useNavigate();
-  const { folders, patchDocument, deleteDocument } = useDocuments();
+  const { documents, folders, patchDocument, setBookmarked, deleteDocument } = useDocuments();
   const { status, queue, retry, discard } = useAutosave((changes) => updateDocument(document.id, changes));
   const [title, setTitle] = useState(document.title);
   const [folderId, setFolderId] = useState(document.folder_id ?? '');
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [bookmarkFailed, setBookmarkFailed] = useState(false);
   const [hasContent, setHasContent] = useState(document.content.trim() !== '');
   const canvasRef = useRef(null);
 
@@ -81,6 +82,19 @@ function DocumentEditor({ document }) {
   // change through onChange, so the normal autosave path persists it.
   function handleImportInsert(markdown, { replace }) {
     canvasRef.current?.insertMarkdown(markdown, { replace });
+  }
+
+  // The sidebar list is the source of truth, so a bookmark added there shows here too.
+  const listed = documents.find((doc) => doc.id === document.id);
+  const bookmarked = Boolean(listed ? listed.bookmarked_at : document.bookmarked_at);
+
+  async function handleBookmark() {
+    setBookmarkFailed(false);
+    try {
+      await setBookmarked(document.id, !bookmarked);
+    } catch {
+      setBookmarkFailed(true);
+    }
   }
 
   function handleTitleChange(event) {
@@ -133,11 +147,25 @@ function DocumentEditor({ document }) {
           <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
             {deleting ? 'Deleting…' : 'Delete'}
           </button>
+          <button
+            type="button"
+            className={bookmarked ? 'document-bookmark bookmarked' : 'document-bookmark'}
+            aria-pressed={bookmarked}
+            title={bookmarked ? 'Remove bookmark' : 'Bookmark this document'}
+            onClick={handleBookmark}
+          >
+            <span aria-hidden="true">{bookmarked ? '★' : '☆'}</span> Bookmark
+          </button>
         </div>
       </div>
       {deleteFailed && (
         <p className="document-error" role="alert">
           Couldn&apos;t delete this document. Check your connection and try again.
+        </p>
+      )}
+      {bookmarkFailed && (
+        <p className="document-error" role="alert">
+          Couldn&apos;t update the bookmark. Check your connection and try again.
         </p>
       )}
 
