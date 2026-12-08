@@ -4,6 +4,11 @@ import { supabase } from '../utils/supabase.js';
 // each user can only upload, list, read and delete files inside a folder named with
 // their user id, and the bucket only accepts the image types below, up to 5 MB.
 // Images are shown through signed URLs that stop working after an hour.
+//
+// Background images go in <user id>/backgrounds/, images placed in a document's text
+// in <user id>/images/. A document's Markdown refers to an image as
+// ![name](upload:<path>), which never expires; the editor swaps it for a signed URL
+// when it shows the image.
 export const IMAGE_BUCKET = 'attachments';
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -11,8 +16,18 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const SIGNED_URL_SECONDS = 60 * 60;
 
+export const IMAGE_FOLDERS = { backgrounds: 'backgrounds', document: 'images' };
+
 const bucket = () => supabase.storage.from(IMAGE_BUCKET);
-const backgroundsFolder = (userId) => `${userId}/backgrounds`;
+const backgroundsFolder = (userId) => `${userId}/${IMAGE_FOLDERS.backgrounds}`;
+
+/** The lasting reference to an uploaded image, as written in Markdown. */
+export const uploadSrc = (path) => `upload:${path}`;
+
+/** The storage path in an upload:<path> reference, or null for any other address. */
+export function uploadPath(src) {
+  return typeof src === 'string' && src.startsWith('upload:') ? src.slice('upload:'.length) : null;
+}
 
 /** Returns a message saying why the file can't be uploaded, or null if it can. */
 export function validateImage(file) {
@@ -52,11 +67,14 @@ export async function listImages(userId) {
     .map((item) => ({ path: `${folder}/${item.name}`, name: imageName(item.name) }));
 }
 
-/** Uploads an image to the user's folder and returns its storage path. */
-export async function uploadImage(userId, file) {
+/**
+ * Uploads an image to the user's folder and returns its storage path. `folder` is one
+ * of IMAGE_FOLDERS: 'backgrounds' (the default) or 'images'.
+ */
+export async function uploadImage(userId, file, { folder = IMAGE_FOLDERS.backgrounds } = {}) {
   const problem = validateImage(file);
   if (problem) throw new Error(problem);
-  const path = `${backgroundsFolder(userId)}/${randomId()}-${slug(file.name)}.${EXTENSIONS[file.type]}`;
+  const path = `${userId}/${folder}/${randomId()}-${slug(file.name)}.${EXTENSIONS[file.type]}`;
   const { error } = await bucket().upload(path, file, { contentType: file.type, upsert: false });
   if (error) throw error;
   return path;
@@ -70,6 +88,17 @@ export async function getImageUrls(paths) {
   return Object.fromEntries(
     data.filter((item) => item.signedUrl && !item.error).map((item) => [item.path, item.signedUrl]),
   );
+}
+
+/**
+ * The address to show for an image in a document: a signed URL for upload:<path>
+ * references, any other address unchanged, or null if the image can't be opened.
+ */
+export async function resolveImageSrc(src) {
+  const path = uploadPath(src);
+  if (!path) return src || null;
+  const urls = await getImageUrls([path]);
+  return urls[path] ?? null;
 }
 
 /** Deletes one of the user's images. */

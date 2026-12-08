@@ -271,6 +271,13 @@ const MORNING = {
 const SAVE_TIMEOUT = { timeout: 3000 };
 
 beforeEach(() => {
+  // jsdom has no layout; ProseMirror asks for rectangles when it scrolls the cursor
+  // into view (for example after inserting an image).
+  const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
+  const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+  Range.prototype.getClientRects = emptyRects;
+  Range.prototype.getBoundingClientRect = emptyRect;
+  Element.prototype.getClientRects = emptyRects;
   fakeAuth.setSession(null);
   fakeDb.reset({ documents: [WELCOME, GARDEN, MORNING], folders: [WRITING, DRAFTS] });
   fakeStorage.reset();
@@ -843,6 +850,112 @@ describe('document backgrounds', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Saved')).toBeTruthy();
     expect(fakeDb.row('documents', GARDEN.id).background_image ?? null).toBeNull();
+  });
+});
+
+describe('images in documents', () => {
+  const BEDS = { id: 'file-beds', path: `${USER_ID}/images/1a2b3c4d-raised-beds.png`, created_at: '2026-12-06T09:00:00.000Z' };
+  const IMAGE_PATH = new RegExp(`^${USER_ID}/images/[0-9a-f]{8}-flowers\\.png$`);
+
+  beforeEach(() => {
+    fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
+  });
+
+  function editorImages() {
+    return Array.from(screen.getByLabelText('Document content').querySelectorAll('img'));
+  }
+
+  const png = (name = 'Flowers.png') => new File(['png bytes'], name, { type: 'image/png' });
+
+  it('uploads an image, puts it in the text, and saves a lasting reference to it', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.change(screen.getByLabelText('Insert image'), { target: { files: [png()] } });
+
+    expect(screen.getByRole('status').textContent).toBe('Uploading image…');
+    await waitFor(() => expect(editorImages()).toHaveLength(1));
+    const [uploaded] = fakeStorage.files();
+    expect(uploaded.path).toMatch(IMAGE_PATH);
+    const [image] = editorImages();
+    await waitFor(() => expect(image.getAttribute('src')).toBe(`https://storage.test/${uploaded.path}?token=signed`));
+    expect(image.getAttribute('alt')).toBe('flowers');
+
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    const saved = fakeDb.row('documents', GARDEN.id).content;
+    expect(saved).toContain('- Plant herbs near the kitchen');
+    expect(saved.trim().endsWith(`![flowers](upload:${uploaded.path})`)).toBe(true);
+    expect(saved).not.toContain('storage.test');
+  });
+
+  it('shows the images a document already has', async () => {
+    fakeStorage.reset([BEDS]);
+    fakeDb.row('documents', GARDEN.id).content = `## Spring\n\n![raised beds](upload:${BEDS.path})\n\nPlant herbs.`;
+    renderApp();
+    await openDocument('Garden plan');
+
+    await waitFor(() => expect(editorImages()[0]?.getAttribute('src')).toBe(`https://storage.test/${BEDS.path}?token=signed`));
+    expect(editorImages()[0].getAttribute('alt')).toBe('raised beds');
+    expect(screen.getByText('Plant herbs.')).toBeTruthy();
+    expect(screen.getByText('Saved')).toBeTruthy();
+  });
+
+  it('pastes an image from the clipboard', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.paste(screen.getByLabelText('Document content'), {
+      clipboardData: { files: [png()], items: [], types: ['Files'], getData: () => '' },
+    });
+
+    await waitFor(() => expect(editorImages()).toHaveLength(1));
+    expect(fakeStorage.files()[0].path).toMatch(IMAGE_PATH);
+    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).content).toContain('](upload:'), SAVE_TIMEOUT);
+  });
+
+  it('marks an image that can no longer be opened instead of breaking the document', async () => {
+    fakeDb.row('documents', GARDEN.id).content = `![old photo](upload:${USER_ID}/images/0000aaaa-gone.png)\n\nStill here.`;
+    renderApp();
+    await openDocument('Garden plan');
+
+    await waitFor(() => expect(editorImages()[0]?.classList.contains('missing')).toBe(true));
+    expect(editorImages()[0].getAttribute('src')).toBeNull();
+    expect(editorImages()[0].getAttribute('alt')).toBe('old photo');
+    expect(screen.getByText('Still here.')).toBeTruthy();
+  });
+
+  it('refuses files that are not supported images, without uploading them', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+
+    const svg = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+    fireEvent.change(screen.getByLabelText('Insert image'), { target: { files: [svg] } });
+
+    expect(screen.getByRole('alert').textContent).toBe('Only PNG, JPEG, WebP and GIF images can be uploaded.');
+    expect(fakeStorage.bucket.upload).not.toHaveBeenCalled();
+    expect(editorImages()).toHaveLength(0);
+  });
+
+  it('says so when an upload fails and leaves the text as it was', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    fakeStorage.failNext('upload');
+
+    fireEvent.change(screen.getByLabelText('Insert image'), { target: { files: [png()] } });
+
+    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't upload the image.");
+    expect(editorImages()).toHaveLength(0);
+    expect(fakeDb.row('documents', GARDEN.id).content).toBe(GARDEN.content);
+  });
+
+  it('keeps reading text from an image as a separate action', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read from image' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Read text from an image' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import image' })).toBeNull();
   });
 });
 
