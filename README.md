@@ -1,6 +1,6 @@
 # East Pole
 
-East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents and organize them in folders. Everything is saved to their account in Supabase as they type.
+East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents, organize them in folders, and leave named **bookmarks** at the spots they want to return to. They can star the documents they use most, put pictures in the text, set a photo behind a document, and turn a picture of text into Markdown with **Read from image**. Everything is saved to their account in Supabase as they type.
 
 ## Requirements
 
@@ -53,10 +53,36 @@ Documents are rows in the `documents` table in Supabase: a title and Markdown co
 - **Starred:** the star on the right of a document in the sidebar, or **Star** at the top right of an open document, stars it. Starred documents appear as shortcuts in the **Starred** group at the top of the sidebar, in the order they were starred, and also stay in their own folder. The star saves at once to `documents.starred_at` (a timestamp, or `null`). If saving fails, the star goes back and the page says so.
 - **Images in the text:** **Insert image** at the top of a document uploads one or more images (PNG, JPEG, WebP or GIF, up to 5 MB each) and puts them where the cursor is, or at the end if you haven't clicked into the text yet. Pasting or dropping an image into the text does the same. The Markdown keeps a lasting reference, `![name](upload:<path>)`, and the editor shows it through a signed URL each time the document opens. If the file can no longer be opened, its name is shown in a dashed box instead.
 - **Backgrounds:** **Background** at the top of a document puts a photo behind it: one of six example photos, or one of the user's own images. **Upload an image** accepts PNG, JPEG, WebP or GIF up to 5 MB, and uses the image right away. The document then sits on a sheet of paper over the photo so the text stays readable. The choice saves like any other change, to `documents.background_image` (`stock:<id>`, `upload:<path>` or `null`). Deleting one of your images also takes it off every document that used it.
-- **Images:** uploads go to the private `attachments` bucket in Supabase Storage, under `<user id>/backgrounds/`. Storage policies let each user upload, list, open and delete only their own files, and the bucket itself refuses other file types and anything over 5 MB. The app shows uploads through signed URLs that expire after an hour. The example photos ship with the app in `src/assets/backgrounds/` (from Unsplash; see `CREDITS.md` there).
+- **Images:** uploads go to the private `attachments` bucket in Supabase Storage, under `<user id>/backgrounds/` for backgrounds and `<user id>/images/` for images in the text. Storage policies let each user upload, list, open and delete only their own files, and the bucket itself refuses other file types and anything over 5 MB. The app shows uploads through signed URLs that expire after an hour. The example photos ship with the app in `src/assets/backgrounds/` (from Unsplash; see `CREDITS.md` there).
 - **Code:** `src/services/documents.js`, `src/services/folders.js` and `src/services/images.js` hold every Supabase query. `src/documents/DocumentsProvider.jsx` keeps the folder and document lists (`useDocuments()`), `src/documents/tree.js` arranges them into the sidebar tree, `src/documents/backgrounds.js` lists the example photos and reads background values, and `src/documents/useAutosave.js` handles saving.
 
 The `documents` and `folders` tables must exist in the Supabase project before this works. If it doesn't, the sidebar shows "Couldn't load your documents".
+
+Text in a picture can be brought into a document with **Read from image**: see [Read text from an image](#read-text-from-an-image-ocr).
+
+## Bookmarks
+
+A bookmark is a named spot in a document, so a writer can come back to it without scrolling. (To keep a whole document close at hand, star it instead: see **Starred** above.)
+
+- **Making one:** click in the text where you want to return to, then choose **Bookmark** at the top of the page and give it a name of up to 20 characters. It appears in the column on the left, and a blue dot appears in the page margin beside that line.
+- **The dots:** each dot sits at the right-hand edge of the page, level with its line, and is re-measured after every edit so it moves with the text as it reflows. Clicking a dot jumps to that bookmark, just like clicking its name in the column.
+- **Jumping:** click a name in the column. The page scrolls to the bookmark and the cursor moves there, so typing can carry on from that point.
+- **Removing:** the **×** beside a name deletes that bookmark. The text itself is never changed.
+- **Staying put:** a bookmark remembers a character offset plus the text that followed it, so it is found again after the text above it is edited. If the anchored text is deleted, the bookmark stays in the column but clicking it does nothing.
+- **Storage:** bookmarks are rows in the `bookmarks` table, defined in `east_pole_backend`'s migrations with Row-Level Security, so a writer only ever sees their own. Until that migration is deployed, the column reads "Bookmarks are unavailable." and adding one says "Bookmarks aren't set up on the server yet."
+- **Layout:** the document header and the bookmark column stay in place; only the document body scrolls, so the dots scroll with the lines they mark.
+- **Code:** `src/services/bookmarks.js` holds the queries, `src/documents/useBookmarks.js` keeps the list for the page, `src/components/bookmarkAnchors.js` turns the cursor into the stored coordinates, `src/components/markdownCanvas.jsx` measures each anchor and draws its dot in the margin, and `src/components/BookmarkRail.jsx` and `src/components/BookmarkNameDialog.jsx` are the column and the naming dialog.
+
+## Read text from an image (OCR)
+
+On a document page, **Read from image** turns one PNG or JPEG into Markdown you can edit. It adds the recognized text only, never the picture; use **Insert image** to put the picture itself in the document.
+
+1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
+2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
+3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
+4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
+
+The image is read by a third-party OCR service (OCR.space), so avoid private or sensitive pictures. Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
 
 ## Commands
 
@@ -105,14 +131,3 @@ GitHub Actions runs the test suite and production build on pull requests targeti
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
-
-## Read text from an image (OCR)
-
-On a document page, **Read from image** opens a dialog. It adds the recognized text only, never the picture; use **Insert image** to put the picture itself in the document.
-
-1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
-2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
-3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
-4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
-
-Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
