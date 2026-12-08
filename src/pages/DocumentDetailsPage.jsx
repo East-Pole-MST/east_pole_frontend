@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import BackgroundDialog from '../components/BackgroundDialog.jsx';
+import BookmarkNameDialog from '../components/BookmarkNameDialog.jsx';
+import BookmarkRail from '../components/BookmarkRail.jsx';
 import ImportImageDialog from '../components/ImportImageDialog.jsx';
 import MarkdownCanvas from '../components/markdownCanvas.jsx';
 import { useDocuments } from '../documents/DocumentsProvider.jsx';
 import { parseBackground } from '../documents/backgrounds.js';
+import { useBookmarks } from '../documents/useBookmarks.js';
 import { displayTitle, folderOptions } from '../documents/tree.js';
 import { useAutosave } from '../documents/useAutosave.js';
 import { clearBackground, getDocument, updateDocument } from '../services/documents.js';
@@ -104,6 +107,10 @@ function DocumentEditor({ document }) {
   const { user } = useAuth();
   const { documents, folders, patchDocument, setStarred, deleteDocument } = useDocuments();
   const { status, queue, retry, discard } = useAutosave((changes) => updateDocument(document.id, changes));
+  const { bookmarks, status: bookmarkStatus, add: addBookmark, remove: removeBookmark } = useBookmarks(
+    document.id,
+    user?.id,
+  );
   const [title, setTitle] = useState(document.title);
   const [folderId, setFolderId] = useState(document.folder_id ?? '');
   const [deleting, setDeleting] = useState(false);
@@ -116,6 +123,8 @@ function DocumentEditor({ document }) {
   const backgroundUrl = useBackgroundUrl(background);
   const [starFailed, setStarFailed] = useState(false);
   const [hasContent, setHasContent] = useState(document.content.trim() !== '');
+  const [bookmarkDraft, setBookmarkDraft] = useState(null); // { anchor, initialValue }
+  const [bookmarkError, setBookmarkError] = useState(null);
   const canvasRef = useRef(null);
 
   function handleContentChange(content) {
@@ -213,98 +222,162 @@ function DocumentEditor({ document }) {
     }
   }
 
+  // Asks for a name first; the bookmark is only written once it is confirmed.
+  function handleStartBookmark() {
+    const anchor = canvasRef.current?.getAnchorAtCursor();
+    if (!anchor) return;
+
+    setBookmarkError(null);
+    setBookmarkDraft({ anchor, initialValue: `Bookmark ${bookmarks.length + 1}` });
+  }
+
+  async function handleConfirmBookmark(label) {
+    if (!bookmarkDraft) return;
+    const { anchor } = bookmarkDraft;
+    setBookmarkDraft(null);
+
+    try {
+      await addBookmark({ ...anchor, label });
+    } catch (error) {
+      setBookmarkError(describeBookmarkError(error));
+    }
+  }
+
+  function handleJump(bookmark) {
+    canvasRef.current?.jumpTo(bookmark);
+  }
+
+  async function handleRemoveBookmark(bookmark) {
+    setBookmarkError(null);
+    try {
+      await removeBookmark(bookmark.id);
+    } catch (error) {
+      setBookmarkError(describeBookmarkError(error));
+    }
+  }
+
   return (
     <>
       {/* Outside the document's section, so the section (the paper) sits above it. */}
       {backgroundUrl && (
         <div className="document-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${backgroundUrl}")` }} />
       )}
-      <section className={backgroundUrl ? 'document-page has-background' : 'document-page'}>
-        <div className="document-toolbar">
-          <SaveStatus status={status} onRetry={retry} />
-          <div className="document-actions">
-            <label className="location-field">
-              <span>Folder</span>
-              <select value={folderId} onChange={handleMove}>
-                {folderOptions(folders).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={uploadingImages > 0 ? 'page-button file-button busy' : 'page-button file-button'}>
-              Insert image
-              <input
-                className="visually-hidden"
-                type="file"
-                accept={IMAGE_TYPES.join(',')}
-                multiple
-                onChange={handleImageInput}
-              />
-            </label>
-            <button type="button" className="page-button" onClick={() => setImporting(true)}>
-              Read from image
-            </button>
-            <button
-              type="button"
-              className="page-button"
-              aria-haspopup="dialog"
-              onClick={() => setChoosingBackground(true)}
-            >
-              Background
-            </button>
-            <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
-              {deleting ? 'Deleting…' : 'Delete'}
-            </button>
-            <button
-              type="button"
-              className={starred ? 'document-star starred' : 'document-star'}
-              aria-pressed={starred}
-              title={starred ? 'Unstar' : 'Star this document'}
-              onClick={handleStar}
-            >
-              <span aria-hidden="true">{starred ? '★' : '☆'}</span> Star
-            </button>
+      <section className={`document-page document-page-editor${backgroundUrl ? ' has-background' : ''}`}>
+        <header className="document-header">
+          <div className="document-toolbar">
+            <SaveStatus status={status} onRetry={retry} />
+            <div className="document-actions">
+              <label className="location-field">
+                <span>Folder</span>
+                <select value={folderId} onChange={handleMove}>
+                  {folderOptions(folders).map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="page-button" onClick={handleStartBookmark}>
+                Bookmark
+              </button>
+              <label className={uploadingImages > 0 ? 'page-button file-button busy' : 'page-button file-button'}>
+                Insert image
+                <input
+                  className="visually-hidden"
+                  type="file"
+                  accept={IMAGE_TYPES.join(',')}
+                  multiple
+                  onChange={handleImageInput}
+                />
+              </label>
+              <button type="button" className="page-button" onClick={() => setImporting(true)}>
+                Read from image
+              </button>
+              <button
+                type="button"
+                className="page-button"
+                aria-haspopup="dialog"
+                onClick={() => setChoosingBackground(true)}
+              >
+                Background
+              </button>
+              <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+              <button
+                type="button"
+                className={starred ? 'document-star starred' : 'document-star'}
+                aria-pressed={starred}
+                title={starred ? 'Unstar' : 'Star this document'}
+                onClick={handleStar}
+              >
+                <span aria-hidden="true">{starred ? '★' : '☆'}</span> Star
+              </button>
+            </div>
           </div>
-        </div>
-        {deleteFailed && (
-          <p className="document-error" role="alert">
-            Couldn&apos;t delete this document. Check your connection and try again.
-          </p>
-        )}
-        {uploadingImages > 0 && (
-          <p className="document-notice" role="status">
-            Uploading {uploadingImages === 1 ? 'image' : `${uploadingImages} images`}…
-          </p>
-        )}
-        {imageProblem && (
-          <p className="document-error" role="alert">
-            {imageProblem}
-          </p>
-        )}
-        {starFailed && (
-          <p className="document-error" role="alert">
-            Couldn&apos;t update the star. Check your connection and try again.
-          </p>
-        )}
 
-        <h1 className="document-title">
-          <input
-            aria-label="Title"
-            placeholder="Untitled"
-            value={title}
-            onChange={handleTitleChange}
-            autoFocus={document.title === 'Untitled' && document.content === ''}
-          />
-        </h1>
-        <MarkdownCanvas
-          ref={canvasRef}
-          content={document.content}
-          onChange={handleContentChange}
-          onImageFiles={insertImages}
-          resolveImageSrc={resolveImageSrc}
+          {deleteFailed && (
+            <p className="document-error" role="alert">
+              Couldn&apos;t delete this document. Check your connection and try again.
+            </p>
+          )}
+          {uploadingImages > 0 && (
+            <p className="document-notice" role="status">
+              Uploading {uploadingImages === 1 ? 'image' : `${uploadingImages} images`}…
+            </p>
+          )}
+          {imageProblem && (
+            <p className="document-error" role="alert">
+              {imageProblem}
+            </p>
+          )}
+          {starFailed && (
+            <p className="document-error" role="alert">
+              Couldn&apos;t update the star. Check your connection and try again.
+            </p>
+          )}
+          {bookmarkError && (
+            <p className="document-error" role="alert">
+              {bookmarkError}
+            </p>
+          )}
+
+          <h1 className="document-title">
+            <input
+              aria-label="Title"
+              placeholder="Untitled"
+              value={title}
+              onChange={handleTitleChange}
+              autoFocus={document.title === 'Untitled' && document.content === ''}
+            />
+          </h1>
+        </header>
+
+        <BookmarkRail
+          bookmarks={bookmarks}
+          onJump={handleJump}
+          onDelete={handleRemoveBookmark}
+          unavailable={bookmarkStatus === 'error'}
         />
+
+        <div className="document-body">
+          <MarkdownCanvas
+            ref={canvasRef}
+            content={document.content}
+            onChange={handleContentChange}
+            onImageFiles={insertImages}
+            resolveImageSrc={resolveImageSrc}
+            bookmarks={bookmarks}
+          />
+        </div>
+
+        {bookmarkDraft && (
+          <BookmarkNameDialog
+            initialValue={bookmarkDraft.initialValue}
+            onConfirm={handleConfirmBookmark}
+            onCancel={() => setBookmarkDraft(null)}
+          />
+        )}
         {choosingBackground && (
           <BackgroundDialog
             userId={user.id}
@@ -324,6 +397,18 @@ function DocumentEditor({ document }) {
       </section>
     </>
   );
+}
+
+// The bookmarks table arrives with a migration. Until it is deployed, every request
+// fails with PostgREST's "table not found" code, which is not a connection problem.
+function describeBookmarkError(error) {
+  const code = error?.code;
+  const message = error?.message ?? '';
+
+  if (code === 'PGRST205' || /could not find the table/i.test(message)) {
+    return "Bookmarks aren't set up on the server yet.";
+  }
+  return "Couldn't save that bookmark. Check your connection and try again.";
 }
 
 const STATUS_TEXT = {

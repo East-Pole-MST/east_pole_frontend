@@ -39,7 +39,7 @@ const fakeAuth = vi.hoisted(() => {
 // database function, supporting the query chains that src/services/ uses.
 // Row-Level Security isn't modelled: every row belongs to the signed-in test user.
 const fakeDb = vi.hoisted(() => {
-  let tables = { documents: [], folders: [] };
+  let tables = { documents: [], folders: [], bookmarks: [] };
   let nextId = 1;
   const failures = {};
 
@@ -106,6 +106,7 @@ const fakeDb = vi.hoisted(() => {
       tables = {
         documents: seed.documents.map((row) => ({ ...row })),
         folders: seed.folders.map((row) => ({ ...row })),
+        bookmarks: (seed.bookmarks ?? []).map((row) => ({ ...row })),
       };
       nextId = 1;
       Object.keys(failures).forEach((op) => delete failures[op]);
@@ -341,6 +342,30 @@ describe('document workspace', () => {
     expect(screen.getByText('Prepare the raised beds')).toBeTruthy();
     expect(screen.getByText('Saved')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+  });
+
+  it('does not save a document just because it was opened', async () => {
+    // Garden plan ends in a list, after which the editor adds an empty paragraph of its
+    // own. Loading the bookmarks redraws the editor, and that must not count as an edit.
+    fakeDb.rows('bookmarks').push({
+      id: 'bookmark-1',
+      document_id: GARDEN.id,
+      owner_id: USER_ID,
+      anchor_offset: 7,
+      anchor_text: 'Prepare',
+      anchor_prefix: '',
+      label: 'Beds',
+      created_at: '2026-01-01T00:00:00Z',
+    });
+    renderApp();
+    await openDocument('Garden plan');
+
+    expect(await screen.findByRole('button', { name: 'Beds' })).toBeTruthy();
+    // Longer than the autosave delay.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(fakeDb.row('documents', GARDEN.id).content).toBe(GARDEN.content);
   });
 
   it('saves title changes to the database and updates the directory right away', async () => {
