@@ -1,66 +1,563 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
+
+// A stand-in for supabase.auth, so the tests never call the real Supabase project
+// and run without a .env file (as in CI).
+const fakeAuth = vi.hoisted(() => {
+  const listeners = new Set();
+  let session = null;
+  const emit = (event) => listeners.forEach((listener) => listener(event, session));
+
+  return {
+    setSession(nextSession) {
+      session = nextSession;
+    },
+    onAuthStateChange: vi.fn((listener) => {
+      listeners.add(listener);
+      // Like the real client, report the stored session asynchronously.
+      Promise.resolve().then(() => listener('INITIAL_SESSION', session));
+      return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
+    }),
+    signInWithPassword: vi.fn(async ({ email }) => {
+      session = { user: { id: USER_ID, email } };
+      emit('SIGNED_IN');
+      return { data: { session, user: session.user }, error: null };
+    }),
+    // Email confirmation is on, so sign-up returns a user but no session.
+    signUp: vi.fn(async ({ email }) => ({ data: { session: null, user: { email } }, error: null })),
+    signOut: vi.fn(async () => {
+      session = null;
+      emit('SIGNED_OUT');
+      return { error: null };
+    }),
+  };
+});
+
+// A stand-in for the `documents` and `folders` tables and the delete_folder
+// database function, supporting the query chains that src/services/ uses.
+// Row-Level Security isn't modelled: every row belongs to the signed-in test user.
+const fakeDb = vi.hoisted(() => {
+  let tables = { documents: [], folders: [] };
+  let nextId = 1;
+  const failures = {};
+
+  function takeFailure(op) {
+    const failure = failures[op];
+    delete failures[op];
+    return failure;
+  }
+
+  function run(table, query) {
+    const failure = takeFailure(query.op);
+    if (failure) return { data: null, error: failure };
+
+    const matches = (row) => query.filters.every(([column, value]) => row[column] === value);
+    let result;
+    if (query.op === 'insert') {
+      const row = { id: `${table}-new-${nextId++}`, created_at: new Date().toISOString(), ...query.values };
+      tables[table].push(row);
+      result = [row];
+    } else if (query.op === 'update') {
+      result = tables[table].filter(matches);
+      result.forEach((row) => Object.assign(row, query.values));
+    } else if (query.op === 'delete') {
+      result = tables[table].filter(matches);
+      tables[table] = tables[table].filter((row) => !matches(row));
+    } else {
+      result = tables[table].filter(matches).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    }
+
+    result = result.map((row) => ({ ...row }));
+    if (query.mode === 'single') {
+      return result.length === 1
+        ? { data: result[0], error: null }
+        : { data: null, error: { code: 'PGRST116', message: 'Expected one row' } };
+    }
+    if (query.mode === 'maybe') return { data: result[0] ?? null, error: null };
+    return { data: result, error: null };
+  }
+
+  // Same steps as the delete_folder function in east_pole_backend's migrations.
+  function deleteFolder(id) {
+    const failure = takeFailure('rpc');
+    if (failure) return { data: null, error: failure };
+
+    const folder = tables.folders.find((row) => row.id === id);
+    if (!folder) return { data: null, error: { code: 'P0002', message: 'Folder does not exist' } };
+    tables.documents.forEach((row) => {
+      if (row.folder_id === id) row.folder_id = folder.parent_id;
+    });
+    tables.folders.forEach((row) => {
+      if (row.parent_id === id) row.parent_id = folder.parent_id;
+    });
+    tables.folders = tables.folders.filter((row) => row.id !== id);
+    return { data: null, error: null };
+  }
+
+  return {
+    reset(seed) {
+      tables = {
+        documents: seed.documents.map((row) => ({ ...row })),
+        folders: seed.folders.map((row) => ({ ...row })),
+      };
+      nextId = 1;
+      Object.keys(failures).forEach((op) => delete failures[op]);
+    },
+    rows: (table = 'documents') => tables[table],
+    row: (table, id) => tables[table].find((row) => row.id === id),
+    // Makes the next call of this kind fail: 'select', 'insert', 'update', 'delete' or 'rpc'.
+    failNext(op) {
+      failures[op] = { message: 'Network request failed' };
+    },
+    from: vi.fn((table) => {
+      const query = { op: 'select', values: null, filters: [], mode: 'many' };
+      const builder = {
+        select: () => builder,
+        order: () => builder,
+        eq: (column, value) => {
+          query.filters.push([column, value]);
+          return builder;
+        },
+        insert: (values) => Object.assign(query, { op: 'insert', values }) && builder,
+        update: (values) => Object.assign(query, { op: 'update', values }) && builder,
+        delete: () => Object.assign(query, { op: 'delete' }) && builder,
+        single: () => Object.assign(query, { mode: 'single' }) && builder,
+        maybeSingle: () => Object.assign(query, { mode: 'maybe' }) && builder,
+        then: (resolve, reject) => Promise.resolve().then(() => run(table, query)).then(resolve, reject),
+      };
+      return builder;
+    }),
+    rpc: vi.fn(async (name, args) => {
+      if (name !== 'delete_folder') throw new Error(`Unexpected rpc ${name}`);
+      return deleteFolder(args.target_folder_id);
+    }),
+  };
+});
+
+vi.mock('./utils/supabase.js', () => ({ supabase: { auth: fakeAuth, from: fakeDb.from, rpc: fakeDb.rpc } }));
+
+const USER_ID = '7d3c1f9e-0000-4000-8000-000000000001';
+const EMAIL = 'writer@example.com';
+const PASSWORD = 'correct horse battery';
+
+const WELCOME = {
+  id: 'doc-welcome',
+  owner_id: USER_ID,
+  title: 'Welcome to East Pole',
+  content: 'East Pole is a quiet place to write.',
+  template: 'onboarding',
+  folder_id: null,
+  created_at: '2026-12-01T09:00:00.000Z',
+};
+
+const GARDEN = {
+  id: 'doc-garden',
+  owner_id: USER_ID,
+  title: 'Garden plan',
+  content: '## Spring\n\n- Prepare the raised beds\n- Plant herbs near the kitchen',
+  template: null,
+  folder_id: null,
+  created_at: '2026-12-02T09:00:00.000Z',
+};
+
+const WRITING = {
+  id: 'folder-writing',
+  owner_id: USER_ID,
+  name: 'Writing',
+  parent_id: null,
+  created_at: '2026-12-01T08:00:00.000Z',
+};
+
+const DRAFTS = {
+  id: 'folder-drafts',
+  owner_id: USER_ID,
+  name: 'Drafts',
+  parent_id: WRITING.id,
+  created_at: '2026-12-01T08:30:00.000Z',
+};
+
+const MORNING = {
+  id: 'doc-morning',
+  owner_id: USER_ID,
+  title: 'Morning pages',
+  content: 'A quiet place to begin.',
+  template: null,
+  folder_id: WRITING.id,
+  created_at: '2026-12-03T09:00:00.000Z',
+};
+
+// Long enough for the autosave delay plus the save itself.
+const SAVE_TIMEOUT = { timeout: 3000 };
+
+beforeEach(() => {
+  fakeAuth.setSession(null);
+  fakeDb.reset({ documents: [WELCOME, GARDEN, MORNING], folders: [WRITING, DRAFTS] });
+  vi.clearAllMocks();
+});
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
-function renderApp() {
+function renderApp(path = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   );
 }
 
+function fillCredentials() {
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: EMAIL } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: PASSWORD } });
+}
+
+function directory() {
+  return within(screen.getByRole('navigation', { name: 'Document directory' }));
+}
+
+// The sidebar list item for a folder, which holds everything inside it.
+function folderItem(name) {
+  return within(directory().getByRole('link', { name }).closest('li'));
+}
+
+async function openDocument(title) {
+  fireEvent.click(await screen.findByRole('link', { name: title }));
+  return screen.findByLabelText('Title');
+}
+
 describe('document workspace', () => {
-  it('opens the first document on the index route', () => {
-    renderApp();
-
-    expect(screen.getByRole('heading', { name: 'Morning pages' })).toBeTruthy();
-    expect(screen.getByText(/A quiet place to begin/)).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+  beforeEach(() => {
+    fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  it('keeps the document directory visible while changing routes', () => {
+  it("lists the user's documents from the database in the directory", async () => {
     renderApp();
 
-    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'My documents' }));
-
+    expect(await screen.findByRole('link', { name: 'Welcome to East Pole' })).toBeTruthy();
+    expect(directory().getByRole('link', { name: 'Garden plan' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'My documents' })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+    expect(fakeDb.from).toHaveBeenCalledWith('documents');
   });
 
-  it('opens other documents in the content area while retaining the directory', () => {
+  it('opens a document and renders its Markdown', async () => {
     renderApp();
 
-    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
-    expect(screen.getByText('Writing')).toBeTruthy();
-    expect(screen.getByText('Projects')).toBeTruthy();
+    const title = await openDocument('Garden plan');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Morning pages' }));
-
-    expect(screen.getByRole('heading', { name: 'Morning pages' })).toBeTruthy();
-    expect(screen.getByText(/A quiet place to begin/)).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('link', { name: 'Garden plan' }));
-
-    expect(screen.getByRole('heading', { name: 'Garden plan' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Spring' })).toBeTruthy();
+    expect(title.value).toBe('Garden plan');
+    expect(await screen.findByRole('heading', { name: 'Spring' })).toBeTruthy();
     expect(screen.getByText('Prepare the raised beds')).toBeTruthy();
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
   });
 
-  it('shows the documents landing content from the directory root', () => {
+  it('saves title changes to the database and updates the directory right away', async () => {
     renderApp();
+    const title = await openDocument('Garden plan');
+
+    fireEvent.change(title, { target: { value: 'Summer garden' } });
+
+    expect(directory().getByRole('link', { name: 'Summer garden' })).toBeTruthy();
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.rows().find((row) => row.id === GARDEN.id).title).toBe('Summer garden');
+  });
+
+  it('keeps unsaved changes and saves them on retry after a failed save', async () => {
+    renderApp();
+    const title = await openDocument('Garden plan');
+    fakeDb.failNext('update');
+
+    fireEvent.change(title, { target: { value: 'Summer garden' } });
+
+    const alert = await screen.findByRole('alert', {}, SAVE_TIMEOUT);
+    expect(alert.textContent).toMatch("Couldn't save your changes.");
+    expect(fakeDb.rows().find((row) => row.id === GARDEN.id).title).toBe('Garden plan');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(fakeDb.rows().find((row) => row.id === GARDEN.id).title).toBe('Summer garden');
+  });
+
+  it('creates a new document and opens it', async () => {
+    renderApp();
+    await screen.findByRole('link', { name: 'Garden plan' });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New document' }));
+
+    expect((await screen.findByLabelText('Title')).value).toBe('Untitled');
+    expect(directory().getByRole('link', { name: 'Untitled' })).toBeTruthy();
+    expect(fakeDb.rows()).toHaveLength(4);
+    expect(fakeDb.rows()[3]).toMatchObject({ owner_id: USER_ID, title: 'Untitled', content: '', folder_id: null });
+  });
+
+  it('deletes a document after the writer confirms', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('heading', { name: 'My documents' })).toBeTruthy();
+    expect(window.confirm).toHaveBeenCalledWith('Delete "Garden plan"? This can\'t be undone.');
+    expect(directory().queryByRole('link', { name: 'Garden plan' })).toBeNull();
+    expect(fakeDb.rows().map((row) => row.id)).toEqual([WELCOME.id, MORNING.id]);
+  });
+
+  it('keeps the document when the writer cancels the delete', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(screen.getByLabelText('Title').value).toBe('Garden plan');
+    expect(fakeDb.rows()).toHaveLength(3);
+  });
+
+  it("says so when a document doesn't exist", async () => {
+    renderApp('/documents/doc-that-was-deleted');
+
+    expect(await screen.findByRole('heading', { name: 'Document not found' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+  });
+
+  it('offers to retry when the documents fail to load', async () => {
+    fakeDb.failNext('select');
+    renderApp();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch("Couldn't load your documents.");
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('link', { name: 'Garden plan' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('opens and closes the navigation on small screens', async () => {
+    renderApp();
+    const sidebar = await screen.findByRole('complementary', { name: 'Main sidebar' });
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(sidebar.className).toContain('sidebar-open');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    // Choosing a document closes the menu
+    fireEvent.click(await screen.findByRole('link', { name: 'Garden plan' }));
+    expect(sidebar.className).not.toContain('sidebar-open');
+    expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
+
+    // Escape closes it too, and returns focus to the menu button
+    fireEvent.click(toggle);
+    fireEvent.keyDown(sidebar, { key: 'Escape' });
+    expect(sidebar.className).not.toContain('sidebar-open');
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('shows the documents landing page from the directory root', async () => {
+    renderApp();
+    await openDocument('Garden plan');
 
     fireEvent.click(screen.getByRole('link', { name: 'My documents' }));
 
     expect(screen.getByRole('heading', { name: 'My documents' })).toBeTruthy();
     expect(screen.getByText(/Select a document from the directory/)).toBeTruthy();
+  });
+});
+
+describe('folders', () => {
+  beforeEach(() => {
+    fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
+  });
+
+  it('shows folders in the directory with their contents nested inside', async () => {
+    renderApp();
+    await screen.findByRole('link', { name: 'Writing' });
+
+    expect(folderItem('Writing').getByRole('link', { name: 'Morning pages' })).toBeTruthy();
+    expect(folderItem('Writing').getByRole('link', { name: 'Drafts' })).toBeTruthy();
+    expect(folderItem('Writing').queryByRole('link', { name: 'Garden plan' })).toBeNull();
+    expect(fakeDb.from).toHaveBeenCalledWith('folders');
+  });
+
+  it('collapses and expands a folder in the directory', async () => {
+    renderApp();
+    await screen.findByRole('link', { name: 'Morning pages' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Writing' }));
+    expect(directory().queryByRole('link', { name: 'Morning pages' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Writing' }));
+    expect(directory().getByRole('link', { name: 'Morning pages' })).toBeTruthy();
+  });
+
+  it('opens a folder page listing what is inside', async () => {
+    renderApp();
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Writing' }));
+
+    expect((await screen.findByLabelText('Folder name')).value).toBe('Writing');
+    const contents = within(screen.getByRole('list', { name: 'In this folder' }));
+    expect(contents.getByRole('link', { name: 'Drafts' })).toBeTruthy();
+    expect(contents.getByRole('link', { name: 'Morning pages' })).toBeTruthy();
+  });
+
+  it('creates a folder from the sidebar and saves its new name', async () => {
+    renderApp();
+    await screen.findByRole('link', { name: 'Writing' });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ New folder' }));
+
+    const name = await screen.findByLabelText('Folder name');
+    expect(name.value).toBe('New folder');
+    expect(fakeDb.rows('folders')[2]).toMatchObject({ owner_id: USER_ID, name: 'New folder', parent_id: null });
+
+    fireEvent.change(name, { target: { value: 'Recipes' } });
+
+    expect(directory().getByRole('link', { name: 'Recipes' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.rows('folders')[2].name).toBe('Recipes');
+  });
+
+  it('creates a document inside a folder', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: 'Writing' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ New document here' }));
+
+    expect((await screen.findByLabelText('Title')).value).toBe('Untitled');
+    expect(fakeDb.rows()[3]).toMatchObject({ title: 'Untitled', folder_id: WRITING.id });
+    expect(folderItem('Writing').getByRole('link', { name: 'Untitled' })).toBeTruthy();
+  });
+
+  it('moves a document into a folder', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+
+    fireEvent.change(screen.getByLabelText('Folder'), { target: { value: DRAFTS.id } });
+
+    expect(folderItem('Drafts').getByRole('link', { name: 'Garden plan' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.row('documents', GARDEN.id).folder_id).toBe(DRAFTS.id);
+  });
+
+  it('only offers places a folder can move to', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: 'Writing' }));
+
+    const optionLabels = () =>
+      within(screen.getByLabelText('Inside'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+
+    // A folder can't go inside itself or its own subfolders.
+    await screen.findByLabelText('Inside');
+    expect(optionLabels()).toEqual(['My documents']);
+
+    fireEvent.click(directory().getByRole('link', { name: 'Drafts' }));
+    await waitFor(() => expect(screen.getByLabelText('Folder name').value).toBe('Drafts'));
+    expect(optionLabels()).toEqual(['My documents', 'Writing']);
+  });
+
+  it('deletes a folder and moves what was inside up a level', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: 'Writing' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }));
+
+    expect(await screen.findByRole('heading', { name: 'My documents' })).toBeTruthy();
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Delete the folder "Writing"? Everything in it moves to "My documents". No documents are deleted.',
+    );
+    expect(fakeDb.rpc).toHaveBeenCalledWith('delete_folder', { target_folder_id: WRITING.id });
+    expect(directory().queryByRole('link', { name: 'Writing' })).toBeNull();
+    expect(directory().getByRole('link', { name: 'Morning pages' })).toBeTruthy();
+    expect(fakeDb.row('documents', MORNING.id).folder_id).toBeNull();
+    expect(fakeDb.row('folders', DRAFTS.id).parent_id).toBeNull();
+  });
+
+  it('keeps the folder when deleting it fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fakeDb.failNext('rpc');
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: 'Writing' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete folder' }));
+
+    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't delete this folder.");
+    expect(directory().getByRole('link', { name: 'Writing' })).toBeTruthy();
+    expect(fakeDb.row('folders', WRITING.id)).toBeTruthy();
+  });
+});
+
+describe('authentication', () => {
+  it('sends signed-out visitors to the sign-in page', async () => {
+    renderApp('/documents/doc-garden');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Document directory' })).toBeNull();
+  });
+
+  it('signs in and returns to the page the visitor asked for', async () => {
+    renderApp('/documents/doc-garden');
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fillCredentials();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
+    expect(fakeAuth.signInWithPassword).toHaveBeenCalledWith({ email: EMAIL, password: PASSWORD });
+  });
+
+  it('shows the error Supabase returns when sign-in fails', async () => {
+    fakeAuth.signInWithPassword.mockResolvedValueOnce({
+      data: { session: null, user: null },
+      error: { message: 'Invalid login credentials' },
+    });
+    renderApp();
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fillCredentials();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Invalid login credentials');
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  });
+
+  it('asks new users to confirm their email after signing up', async () => {
+    renderApp();
+
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeTruthy();
+
+    fillCredentials();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect((await screen.findByRole('status')).textContent).toMatch(`confirmation link to ${EMAIL}`);
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(fakeAuth.signUp).toHaveBeenCalledWith(expect.objectContaining({ email: EMAIL, password: PASSWORD }));
+  });
+
+  it('signs out from the sidebar', async () => {
+    fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
+    renderApp();
+
+    await screen.findByRole('navigation', { name: 'Document directory' });
+    expect(screen.getByText(EMAIL)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(fakeAuth.signOut).toHaveBeenCalled();
   });
 });

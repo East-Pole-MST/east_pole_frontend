@@ -1,13 +1,21 @@
-
-import { useState, useRef } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider.jsx';
+import { useDocuments } from '../documents/DocumentsProvider.jsx';
+import { buildTree } from '../documents/tree.js';
 import DirectoryTree from './directoryTree.jsx';
-import { documentTree } from '../mockData/markdownCard.js';
 
 export default function AppLayout() {
+  const { user, signOut } = useAuth();
+  const { documents, folders, status, reload, createDocument, createFolder } = useDocuments();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [creating, setCreating] = useState(null); // 'document' | 'folder' | null
+  const [createFailed, setCreateFailed] = useState(null);
   const toggleRef = useRef(null);
   const contentRef = useRef(null);
+
+  const documentTree = buildTree(folders, documents);
 
   function closeSidebar() {
     if (sidebarOpen) {
@@ -23,72 +31,114 @@ export default function AppLayout() {
     }
   }
 
+  // New documents and folders from the sidebar go at the top level.
+  async function handleCreate(kind) {
+    setCreating(kind);
+    setCreateFailed(null);
+    try {
+      if (kind === 'document') {
+        const document = await createDocument();
+        navigate(`/documents/${document.id}`);
+      } else {
+        const folder = await createFolder();
+        navigate(`/folders/${folder.id}`);
+      }
+      // On small screens, show the new page; it puts the cursor in its title itself.
+      setSidebarOpen(false);
+    } catch {
+      setCreateFailed(kind);
+    } finally {
+      setCreating(null);
+    }
+  }
+
   return (
     <div className="app-shell" onKeyDown={handleKeyDown}>
-
       {/* Mobile navigation header */}
       <header className="mobile-header">
         <button
           ref={toggleRef}
           type="button"
           className="sidebar-toggle"
-          aria-label={
-            sidebarOpen ? 'Close navigation' : 'Open navigation'
-          }
+          aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
           aria-expanded={sidebarOpen}
           aria-controls="main-sidebar"
           onClick={() => setSidebarOpen((open) => !open)}
         >
-          <span aria-hidden="true">
-            {sidebarOpen ? '✕' : '☰'}
-          </span>
+          <span aria-hidden="true">{sidebarOpen ? '✕' : '☰'}</span>
         </button>
 
         <span className="mobile-brand">East Pole</span>
       </header>
 
       {/* Shared navigation sidebar */}
-      <aside
-        id="main-sidebar"
-        className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}
-        aria-label="Main sidebar"
-      >
-        <Link
-          className="sidebar-brand"
-          to="/"
-          aria-label="East Pole home"
-          onClick={closeSidebar}
-        >
+      <aside id="main-sidebar" className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`} aria-label="Main sidebar">
+        <Link className="sidebar-brand" to="/" aria-label="East Pole home" onClick={closeSidebar}>
           <span className="wordmark-mark" aria-hidden="true">
             E
           </span>
           <span>East Pole</span>
         </Link>
 
-        <DirectoryTree
-          treeData={documentTree}
-          onNavigate={closeSidebar}
-        />
+        <div className="sidebar-documents">
+          <DirectoryTree treeData={documentTree} onNavigate={closeSidebar} />
+          {status === 'loading' && (
+            <p className="sidebar-message" role="status">
+              Loading documents…
+            </p>
+          )}
+          {status === 'error' && (
+            <p className="sidebar-message" role="alert">
+              Couldn&apos;t load your documents.{' '}
+              <button type="button" className="sidebar-link-button" onClick={reload}>
+                Try again
+              </button>
+            </p>
+          )}
+          <div className="sidebar-create">
+            <button
+              type="button"
+              className="sidebar-new-document"
+              onClick={() => handleCreate('document')}
+              disabled={creating !== null}
+            >
+              {creating === 'document' ? 'Creating…' : '+ New document'}
+            </button>
+            <button
+              type="button"
+              className="sidebar-new-document"
+              onClick={() => handleCreate('folder')}
+              disabled={creating !== null}
+            >
+              {creating === 'folder' ? 'Creating…' : '+ New folder'}
+            </button>
+          </div>
+          {createFailed && (
+            <p className="sidebar-message" role="alert">
+              Couldn&apos;t create a {createFailed}. Try again.
+            </p>
+          )}
+        </div>
 
-        <NavLink
-          className="sidebar-settings"
-          to="/settings"
-          end
-          onClick={closeSidebar}
-        >
-          Settings
-        </NavLink>
+        <div className="sidebar-footer">
+          <NavLink className="sidebar-settings" to="/settings" end onClick={closeSidebar}>
+            Settings
+          </NavLink>
+          <div className="sidebar-account">
+            <span className="sidebar-email" title={user?.email}>
+              {user?.email}
+            </span>
+            <button type="button" className="sidebar-signout" onClick={() => signOut()}>
+              Sign out
+            </button>
+          </div>
+        </div>
       </aside>
 
       {/* Current page content */}
-      <main
-        ref={contentRef}
-        className="route-content"
-        tabIndex={-1}
-      >
+      <main ref={contentRef} className="route-content" tabIndex={-1}>
         <Outlet />
       </main>
-
     </div>
   );
 }
