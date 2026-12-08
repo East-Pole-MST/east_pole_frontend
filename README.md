@@ -36,7 +36,7 @@ East Pole is the React frontend for a calm, straightforward text editor. Signed-
 The app uses Supabase Auth with email and password. Every page except `/login` needs a signed-in user, and signed-out visitors are sent to `/login`.
 
 - **Creating an account:** choose **Create an account** on the sign-in page. Supabase sends a confirmation email, and you can sign in after opening its link.
-- **Confirmation links:** the link returns to the address the app is running on. That address must be listed in Supabase Dashboard → Authentication → URL Configuration → **Redirect URLs** (for local development, `http://localhost:5173`). Otherwise Supabase sends people to the project's Site URL instead.
+- **Confirmation links:** the link returns to the address the app is running on, including its base path. That address must be listed in Supabase Dashboard → Authentication → URL Configuration → **Redirect URLs**: `http://localhost:5173/` for local development and `https://east-pole-mst.github.io/east_pole_frontend/` for the published site. Otherwise Supabase sends people to the project's Site URL instead.
 - **Code:** `src/auth/AuthProvider.jsx` holds the session and exposes `useAuth()` (`user`, `session`, `loading`, `signIn`, `signUp`, `signOut`). `src/auth/RequireAuth.jsx` guards the routes in `src/services/routes.jsx`.
 
 Tests replace the Supabase client, including the `documents` table, with a fake (see `src/App.test.jsx`), so `npm test` needs no `.env` and never contacts Supabase.
@@ -78,6 +78,21 @@ src/
 	utils/          The shared Supabase client
 index.html        Vite HTML entry point
 ```
+
+## Deployment
+
+The app is published to GitHub Pages at **https://east-pole-mst.github.io/east_pole_frontend/** by `.github/workflows/deploy-pages.yml`. It runs on every push to `main` (and from **Actions → Deploy to GitHub Pages → Run workflow**): it runs the tests, builds the app under the `/east_pole_frontend/` base path, and publishes `dist/`.
+
+- **Base path:** Pages serves the site under `/east_pole_frontend/`, so the workflow sets `VITE_BASE_PATH`, which `vite.config.js` uses as Vite's `base`. The router (`src/main.jsx`) and the sign-up confirmation link (`src/auth/AuthProvider.jsx`) follow it. Local development and plain `npm run build` still use `/`.
+- **Direct links:** Pages has no fallback for single-page apps, so the workflow copies `index.html` to `404.html`. A link such as `/east_pole_frontend/documents/<id>` then loads the app, which opens the right page. (The server still answers those links with status 404; browsers show the page normally.)
+
+One-time setup, by a repository admin:
+
+1. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**. GitHub Pages for a private repository needs a paid GitHub plan (or GitHub Team through GitHub Education); on the free plan the repository must be public.
+2. **Settings → Secrets and variables → Actions → Variables:** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, with the same values as your `.env`. They are built into the public site, which is expected for the publishable key. Never add the secret / service role key.
+3. **Supabase Dashboard → Authentication → URL Configuration:** add `https://east-pole-mst.github.io/east_pole_frontend/` to **Redirect URLs**, so sign-up confirmation links return to the published site.
+
+If the variables are missing, the workflow stops with an error instead of publishing a broken site.
 
 ## Continuous integration
 

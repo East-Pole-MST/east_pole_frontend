@@ -29,9 +29,10 @@ export function AuthProvider({ children }) {
         supabase.auth.signUp({
           email,
           password,
-          // The confirmation email links back to this app. The URL must be listed under
+          // The confirmation email links back to this app, including its base path
+          // (/east_pole_frontend/ on GitHub Pages). The URL must be listed under
           // Supabase Dashboard → Authentication → URL Configuration → Redirect URLs.
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
         }),
       signOut: () => supabase.auth.signOut(),
     }),
