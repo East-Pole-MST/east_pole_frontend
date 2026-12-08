@@ -55,6 +55,23 @@ export function DocumentsProvider({ children }) {
     setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, ...changes } : doc)));
   }, []);
 
+  // Bookmarks save straight away (no autosave delay). The sidebar updates first and
+  // goes back to how it was if the save fails; the error is passed on to the caller.
+  const setBookmarked = useCallback(
+    async (id, bookmarked) => {
+      const previous = documents.find((doc) => doc.id === id)?.bookmarked_at ?? null;
+      const bookmarkedAt = bookmarked ? new Date().toISOString() : null;
+      setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, bookmarked_at: bookmarkedAt } : doc)));
+      try {
+        await documentsService.updateDocument(id, { bookmarked_at: bookmarkedAt });
+      } catch (error) {
+        setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, bookmarked_at: previous } : doc)));
+        throw error;
+      }
+    },
+    [documents],
+  );
+
   const deleteDocument = useCallback(async (id) => {
     await documentsService.deleteDocument(id);
     setDocuments((current) => current.filter((doc) => doc.id !== id));
@@ -99,12 +116,25 @@ export function DocumentsProvider({ children }) {
       reload,
       createDocument,
       patchDocument,
+      setBookmarked,
       deleteDocument,
       createFolder,
       patchFolder,
       deleteFolder,
     }),
-    [documents, folders, status, reload, createDocument, patchDocument, deleteDocument, createFolder, patchFolder, deleteFolder],
+    [
+      documents,
+      folders,
+      status,
+      reload,
+      createDocument,
+      patchDocument,
+      setBookmarked,
+      deleteDocument,
+      createFolder,
+      patchFolder,
+      deleteFolder,
+    ],
   );
 
   return <DocumentsContext.Provider value={value}>{children}</DocumentsContext.Provider>;

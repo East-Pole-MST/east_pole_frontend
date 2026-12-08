@@ -1,8 +1,10 @@
 // Arranges the flat folder and document lists from the database into the tree
-// the sidebar shows. Within each folder, subfolders come first, then documents,
-// each in the order they were created.
+// the sidebar shows. A "Bookmarks" group comes first, with shortcuts to the
+// bookmarked documents in the order they were bookmarked. Then, within each
+// folder, subfolders come first, then documents, each in the order they were created.
 
 export const ROOT_NAME = 'My documents';
+export const BOOKMARKS_NAME = 'Bookmarks';
 
 /** What to show for a document or folder whose name is empty. */
 export function displayTitle(title) {
@@ -11,6 +13,24 @@ export function displayTitle(title) {
 
 export function buildTree(folders, documents) {
   const root = { id: 'my-documents', name: ROOT_NAME, type: 'folder', children: [] };
+
+  // Shortcuts only: a bookmarked document also stays in its own folder below.
+  const bookmarks = {
+    id: 'bookmarks',
+    name: BOOKMARKS_NAME,
+    type: 'bookmarks',
+    children: documents
+      .filter((document) => document.bookmarked_at)
+      .sort((a, b) => a.bookmarked_at.localeCompare(b.bookmarked_at))
+      .map((document) => ({
+        id: document.id,
+        name: displayTitle(document.title),
+        type: 'document',
+        bookmarked: true,
+        shortcut: true,
+      })),
+  };
+  root.children.push(bookmarks);
   const folderNodes = new Map(
     folders.map((folder) => [
       folder.id,
@@ -25,7 +45,12 @@ export function buildTree(folders, documents) {
 
   for (const document of documents) {
     const parent = folderNodes.get(document.folder_id) ?? root;
-    parent.children.push({ id: document.id, name: displayTitle(document.title), type: 'document' });
+    parent.children.push({
+      id: document.id,
+      name: displayTitle(document.title),
+      type: 'document',
+      bookmarked: Boolean(document.bookmarked_at),
+    });
   }
 
   return root;
