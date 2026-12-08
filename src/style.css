@@ -68,15 +68,17 @@ textarea:focus-visible {
 
 .wordmark-mark {
   display: grid;
-  width: 27px;
-  aspect-ratio: 1;
+  width: 32px;
+  height: 32px;
+  /*aspect-ratio: 1;*/
   place-items: center;
-  border-radius: 7px 7px 7px 2px;
-  background: var(--green);
+  border-radius: 6px;
+  background-color: #334155;
   color: white;
   font-family: Georgia, serif;
-  font-size: 17px;
-  font-weight: 400;
+  /*font-size: 17px;
+  font-weight: 400;*/
+  flex-shrink: 0;
 }
 
 .save-state {
@@ -337,38 +339,66 @@ textarea:focus-visible {
   }
 }
 
-.app-shell {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  min-height: 100vh;
+/* ----Added change-----*/
+.app-shell, .app-shell * {
+  box-sizing: border-box;
 }
 
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100vh;
+  /* Added for mobile responsiveness */
+  width: 100%;
+  max-width: 100%;
+}
+
+/*------Sidebar changes------*/
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 40px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  padding: 28px 20px;
-  border-right: 1px solid var(--line);
-  background: #fbfcf9;
-  overflow-y: auto;
+  gap: 16px;
+  /*position: sticky;*/
+  /*top: 0;*/
+  /*height: 100vh;*/
+  min-width: 0;
+  padding: 16px 12px;
+  border-right: 1px solid #d1d5db;
+  background-color: #f5f6f8;
+  color: #334155;
 }
 
 .sidebar-brand {
-  display: inline-flex;
-  width: fit-content;
+  display: flex;
+  /*width: fit-content;*/
   align-items: center;
   gap: 10px;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 650;
+  padding: 8px;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .route-content {
   min-width: 0;
+  max-width: 100%;
+  padding: clamp(12px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.route-content-img {
+  max-width: 100%;
+  height: auto;
+}
+
+.route-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mobile-header {
+  display:none;
 }
 
 .documents-directory,
@@ -928,6 +958,14 @@ textarea:focus-visible {
     font-size: 12px;
   }
 
+  .sidebar a:focus-visible,
+  .sidebar button:focus-visible,
+  .sidebar-toggle:focus-visible,
+  .route-content:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
   .simple-page {
     width: calc(100% - 32px);
     margin: 32px auto;
@@ -962,5 +1000,75 @@ textarea:focus-visible {
 
   .location-field select {
     max-width: 150px;
+  }
+}
+
+/* Added for mobile responsiveness */
+@media (max-width: 768px) {
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  .mobile-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 12px;
+    background-color: #f5f6f8;
+    border-bottom: 1px solid #d1d5db;
+    color: #334155;
+  }
+
+  .mobile-brand {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: white;
+    color: #334155;
+    font-size: 22px;
+    cursor: pointer;
+  }
+
+  .sidebar {
+    display: none;
+    width: 100%;
+    max-width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #d1d5db;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  .sidebar.sidebar-open {
+    display:flex;
+  }
+
+  .route-content {
+    width:100%;
+    min-width:0;
+    padding: 12px;
+  }
+
+  .directory-root,
+  .tree-link,
+  .tree-toggle,
+  .sidebar-new-document,
+  .sidebar-settings {
+    min-height: 44px;
   }
 }

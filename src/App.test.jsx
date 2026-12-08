@@ -341,6 +341,28 @@ describe('document workspace', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('opens and closes the navigation on small screens', async () => {
+    renderApp();
+    const sidebar = await screen.findByRole('complementary', { name: 'Main sidebar' });
+    const toggle = screen.getByRole('button', { name: 'Open navigation' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(sidebar.className).toContain('sidebar-open');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    // Choosing a document closes the menu
+    fireEvent.click(await screen.findByRole('link', { name: 'Garden plan' }));
+    expect(sidebar.className).not.toContain('sidebar-open');
+    expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
+
+    // Escape closes it too, and returns focus to the menu button
+    fireEvent.click(toggle);
+    fireEvent.keyDown(sidebar, { key: 'Escape' });
+    expect(sidebar.className).not.toContain('sidebar-open');
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it('shows the documents landing page from the directory root', async () => {
     renderApp();
     await openDocument('Garden plan');
