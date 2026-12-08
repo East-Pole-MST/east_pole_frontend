@@ -101,3 +101,14 @@ GitHub Actions runs the test suite and production build on pull requests targeti
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
+
+## Import text from an image (OCR)
+
+On a document page, **Import image** opens a dialog:
+
+1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
+2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
+3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
+4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
+
+Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
