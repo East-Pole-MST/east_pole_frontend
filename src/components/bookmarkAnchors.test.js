@@ -41,6 +41,20 @@ describe('bookmark anchors', () => {
     expect(positionForAnchor(doc, stored)).toBe(6);
   });
 
+  it('keeps a bookmark made at the end of a line on that line', () => {
+    const doc = fakeDoc(TEXT);
+    const anchor = anchorAt(doc, 16); // after "gamma", before the line break
+    const stored = bookmark({ anchor_offset: anchor.anchorOffset, anchor_text: anchor.anchorText });
+    expect(positionForAnchor(doc, stored)).toBe(16);
+  });
+
+  it('keeps a bookmark made just before a space where it was made', () => {
+    const doc = fakeDoc(TEXT);
+    const anchor = anchorAt(doc, 5); // after "Alpha"
+    const stored = bookmark({ anchor_offset: anchor.anchorOffset, anchor_text: anchor.anchorText });
+    expect(positionForAnchor(doc, stored)).toBe(5);
+  });
+
   it('finds a bookmark after text was inserted above it', () => {
     const doc = fakeDoc('Brand new first line\n' + TEXT);
     const stored = bookmark({ anchor_offset: 6, anchor_text: 'beta gamma' });
