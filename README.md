@@ -1,6 +1,6 @@
 # East Pole
 
-East Pole is the React frontend for a calm, straightforward text editor. The starter workspace supports editing a document, saving the current draft in the browser, checking its word count, and downloading it as a plain-text file.
+East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents and organize them in folders. Everything is saved to their account in Supabase as they type.
 
 ## Requirements
 
@@ -9,12 +9,50 @@ East Pole is the React frontend for a calm, straightforward text editor. The sta
 
 ## Getting started
 
-```sh
-npm install
-npm run dev
-```
+1. Install dependencies:
 
-Vite prints the local URL when the development server starts.
+   ```sh
+   npm install
+   ```
+
+2. Create your `.env` file in this folder (next to `vite.config.js`, not inside `src/`):
+
+   ```sh
+   cp .env.example .env
+   ```
+
+   Fill in `VITE_SUPABASE_PUBLISHABLE_KEY` from the team Discord or Supabase Dashboard → Project Settings → API Keys. Use the publishable key only. Never put the secret / service role key in this app.
+
+3. Start the development server:
+
+   ```sh
+   npm run dev
+   ```
+
+   Vite prints the local URL. Restart it after changing `.env`, because Vite only reads that file at startup.
+
+## Accounts and sign-in
+
+The app uses Supabase Auth with email and password. Every page except `/login` needs a signed-in user, and signed-out visitors are sent to `/login`.
+
+- **Creating an account:** choose **Create an account** on the sign-in page. Supabase sends a confirmation email, and you can sign in after opening its link.
+- **Confirmation links:** the link returns to the address the app is running on, including its base path. That address must be listed in Supabase Dashboard → Authentication → URL Configuration → **Redirect URLs**: `http://localhost:5173/` for local development and `https://east-pole-mst.github.io/east_pole_frontend/` for the published site. Otherwise Supabase sends people to the project's Site URL instead.
+- **Code:** `src/auth/AuthProvider.jsx` holds the session and exposes `useAuth()` (`user`, `session`, `loading`, `signIn`, `signUp`, `signOut`). `src/auth/RequireAuth.jsx` guards the routes in `src/services/routes.jsx`.
+
+Tests replace the Supabase client, including the `documents` table, with a fake (see `src/App.test.jsx`), so `npm test` needs no `.env` and never contacts Supabase.
+
+## Documents
+
+Documents are rows in the `documents` table in Supabase: a title and Markdown content, owned by the user who created them. Folders are rows in the `folders` table. The tables and their Row-Level Security rules are defined in `east_pole_backend`'s migrations, so the frontend only ever sees the signed-in user's own documents. A new account also gets a "Welcome to East Pole" document from the backend.
+
+- **Opening:** the sidebar shows the user's folders and documents as a tree. In each folder, subfolders come first, then documents, each in the order they were created. Opening a document loads its content.
+- **Saving:** changes to the title or text save automatically 0.8 seconds after typing stops. The page shows **Unsaved changes**, **Saving…** or **Saved**. If a save fails, the changes are kept and **Try again** sends them. Leaving a document saves whatever is still waiting, and closing the tab with unsaved changes asks first.
+- **Creating and deleting:** **+ New document** in the sidebar creates an "Untitled" document and opens it. **Delete** on a document asks for confirmation and can't be undone.
+- **Folders:** **+ New folder** creates a folder and opens its page (`/folders/:id`). There you rename it, move it with the **Inside** menu, add documents or subfolders to it, or delete it. Folders can sit inside folders; the menu never offers a folder's own subfolders, and the database refuses them too. Deleting a folder never deletes documents: its contents move up into the folder that contained it.
+- **Moving documents:** the **Folder** menu at the top of a document moves it. The move saves like any other change.
+- **Code:** `src/services/documents.js` and `src/services/folders.js` hold every Supabase query. `src/documents/DocumentsProvider.jsx` keeps the folder and document lists (`useDocuments()`), `src/documents/tree.js` arranges them into the sidebar tree, and `src/documents/useAutosave.js` handles saving.
+
+The `documents` and `folders` tables must exist in the Supabase project before this works. If it doesn't, the sidebar shows "Couldn't load your documents".
 
 ## Commands
 
@@ -29,13 +67,32 @@ Vite prints the local URL when the development server starts.
 
 ```text
 src/
-	App.jsx       Editor interface and browser draft persistence
-	main.jsx      React application entry point
-	style.css     Responsive application styles
-index.html      Vite HTML entry point
+	App.jsx         Providers and routes
+	main.jsx        React application entry point
+	style.css       Responsive application styles
+	auth/           Session handling and the signed-in route guard
+	components/     App layout, sidebar directory and the Markdown editor
+	documents/      Document list state and autosave
+	pages/          Route pages
+	services/       Routes and Supabase queries
+	utils/          The shared Supabase client
+index.html        Vite HTML entry point
 ```
 
-The current draft is stored in this browser's local storage. It is not synced to a server or shared between browsers. Download a plain-text copy to keep a separate file.
+## Deployment
+
+The app is published to GitHub Pages at **https://east-pole-mst.github.io/east_pole_frontend/** by `.github/workflows/deploy-pages.yml`. It runs on every push to `main` (and from **Actions → Deploy to GitHub Pages → Run workflow**): it runs the tests, builds the app under the `/east_pole_frontend/` base path, and publishes `dist/`.
+
+- **Base path:** Pages serves the site under `/east_pole_frontend/`, so the workflow sets `VITE_BASE_PATH`, which `vite.config.js` uses as Vite's `base`. The router (`src/main.jsx`) and the sign-up confirmation link (`src/auth/AuthProvider.jsx`) follow it. Local development and plain `npm run build` still use `/`.
+- **Direct links:** Pages has no fallback for single-page apps, so the workflow copies `index.html` to `404.html`. A link such as `/east_pole_frontend/documents/<id>` then loads the app, which opens the right page. (The server still answers those links with status 404; browsers show the page normally.)
+
+One-time setup, by a repository admin:
+
+1. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**. GitHub Pages for a private repository needs a paid GitHub plan (or GitHub Team through GitHub Education); on the free plan the repository must be public.
+2. **Settings → Secrets and variables → Actions → Variables:** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, with the same values as your `.env`. They are built into the public site, which is expected for the publishable key. Never add the secret / service role key.
+3. **Supabase Dashboard → Authentication → URL Configuration:** add `https://east-pole-mst.github.io/east_pole_frontend/` to **Redirect URLs**, so sign-up confirmation links return to the published site.
+
+If the variables are missing, the workflow stops with an error instead of publishing a broken site.
 
 ## Continuous integration
 
@@ -44,3 +101,14 @@ GitHub Actions runs the test suite and production build on pull requests targeti
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
+
+## Import text from an image (OCR)
+
+On a document page, **Import image** opens a dialog:
+
+1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
+2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
+3. Review and edit the recognized Markdown. Lines the engine was unsure about are listed.
+4. **Insert** (empty document), **Add to end**, or **Replace document**. Cancel, or any error, leaves the document unchanged. Normal autosave and undo apply after inserting.
+
+Requires the backend `ocr` function to be deployed with the `OCR_SPACE_API_KEY` secret set. Tests use mocked OCR responses: `npm test`.
