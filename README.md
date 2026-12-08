@@ -70,7 +70,7 @@ A bookmark is a named spot in a document, so a writer can come back to it withou
 - **Removing:** the **×** beside a name deletes that bookmark. The text itself is never changed.
 - **Staying put:** a bookmark remembers a character offset plus the text that followed it, so it is found again after the text above it is edited. If the anchored text is deleted, the bookmark stays in the column but clicking it does nothing.
 - **Storage:** bookmarks are rows in the `bookmarks` table, defined in `east_pole_backend`'s migrations with Row-Level Security, so a writer only ever sees their own. Until that migration is deployed, the column reads "Bookmarks are unavailable." and adding one says "Bookmarks aren't set up on the server yet."
-- **Layout:** the document header and the bookmark column stay in place; only the document body scrolls, so the dots scroll with the lines they mark.
+- **Layout:** the document header and the bookmark column stay in place; only the document body scrolls, so the dots scroll with the lines they mark. On small screens the page is one column instead: the header, the bookmarks as a row of cards, then the text, all scrolling together.
 - **Code:** `src/services/bookmarks.js` holds the queries, `src/documents/useBookmarks.js` keeps the list for the page, `src/components/bookmarkAnchors.js` turns the cursor into the stored coordinates, `src/components/markdownCanvas.jsx` measures each anchor and draws its dot in the margin, and `src/components/BookmarkRail.jsx` and `src/components/BookmarkNameDialog.jsx` are the column and the naming dialog.
 
 ## Read text from an image (OCR)
