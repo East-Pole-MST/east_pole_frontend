@@ -47,12 +47,25 @@ export function anchorAt(doc, position) {
   };
 }
 
-function matchesAt(text, offset, wanted) {
-  return collapseWhitespace(text.slice(offset, offset + wanted.length)) === wanted;
-}
-
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Matches `wanted` with any run of whitespace wherever it has a space. */
+function wantedPattern(wanted, flags) {
+  return new RegExp(wanted.split(' ').map(escapeRegExp).join('\\s+'), flags);
+}
+
+/**
+ * Whether the text at `offset` reads as `wanted`. The anchor text was captured with
+ * its leading whitespace trimmed, so whitespace right at the offset is skipped here
+ * too. That whitespace is the line break when the cursor was at the end of a line:
+ * without skipping it, such a bookmark would move to the start of the next line.
+ */
+function matchesAt(text, offset, wanted) {
+  const pattern = new RegExp(`\\s*${wantedPattern(wanted).source}`, 'y');
+  pattern.lastIndex = offset;
+  return pattern.test(text);
 }
 
 /**
@@ -72,7 +85,6 @@ export function positionForAnchor(doc, bookmark) {
   const exact = text.indexOf(raw);
   if (exact !== -1 && matchesAt(text, exact, wanted)) return positionForOffset(doc, exact);
 
-  const pattern = new RegExp(wanted.split(' ').map(escapeRegExp).join('\\s+'), 'i');
-  const match = pattern.exec(text);
+  const match = wantedPattern(wanted, 'i').exec(text);
   return match ? positionForOffset(doc, match.index) : null;
 }
