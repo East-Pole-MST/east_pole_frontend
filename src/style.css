@@ -576,6 +576,128 @@ textarea:focus-visible {
   border-radius: 2px;
 }
 
+/* Bookmarks: a star on the right of each document row, and a "Bookmarks" group of
+   shortcuts at the top of the tree. */
+:root {
+  --color-bookmark: #a86f12;
+}
+
+.tree-document-row {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+
+.tree-document-row a {
+  flex: 1;
+  min-width: 0;
+}
+
+.tree-bookmark {
+  display: grid;
+  width: 26px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+}
+
+/* Unstarred stars stay out of the way until the row is pointed at or focused. */
+.tree-document-row:hover .tree-bookmark,
+.tree-document-row:focus-within .tree-bookmark,
+.tree-document-row:has(a.active) .tree-bookmark,
+.tree-bookmark.bookmarked {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tree-bookmark {
+    opacity: 1;
+  }
+}
+
+.tree-bookmark.bookmarked {
+  color: var(--color-bookmark);
+}
+
+.tree-bookmark:hover {
+  background: #edf2ed;
+  color: var(--color-bookmark);
+}
+
+.tree-bookmarks-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px 7px 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #59645b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+}
+
+.tree-bookmarks-toggle:hover {
+  background: #edf2ed;
+  color: var(--green);
+}
+
+.tree-toggle-icon {
+  display: grid;
+  width: 20px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--muted);
+}
+
+.tree-toggle-icon::before {
+  content: '›';
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 140ms ease;
+}
+
+.tree-bookmarks-toggle[aria-expanded='true'] .tree-toggle-icon::before {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-toggle-icon::before {
+    transition: none;
+  }
+}
+
+.tree-bookmarks-icon {
+  color: var(--color-bookmark);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.directory-bookmarks {
+  margin-bottom: 6px;
+}
+
+.tree-empty {
+  margin: 2px 0 6px 32px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .sidebar-documents {
   display: grid;
   gap: 8px;
@@ -885,6 +1007,34 @@ textarea:focus-visible {
 .page-button:hover {
   background: #edf2ed;
   color: var(--green);
+}
+
+.document-bookmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+  color: #59645b;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.document-bookmark:hover {
+  background: #edf2ed;
+  color: var(--green);
+}
+
+.document-bookmark.bookmarked {
+  border-color: #e2c78f;
+  background: #fbf3e2;
+  color: #7a500c;
+}
+
+.document-bookmark.bookmarked span {
+  color: var(--color-bookmark);
 }
 
 .document-delete:disabled,
@@ -1238,6 +1388,8 @@ textarea:focus-visible {
   .directory-root,
   .tree-link,
   .tree-toggle,
+  .tree-bookmark,
+  .tree-bookmarks-toggle,
   .sidebar-new-document,
   .sidebar-settings {
     min-height: 44px;

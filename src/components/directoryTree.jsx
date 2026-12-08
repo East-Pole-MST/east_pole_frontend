@@ -3,17 +3,75 @@ import { NavLink, useLocation } from 'react-router-dom';
 
 const linkClass = ({ isActive }) => (isActive ? 'tree-link active' : 'tree-link');
 
-function TreeNode({ node, depth = 0, onNavigate }) {
+// The star on the right of a document row. Its name stays the same and aria-pressed
+// says whether the document is bookmarked, so screen readers announce "Bookmark
+// Garden plan, toggle button, pressed".
+function BookmarkToggle({ node, onToggleBookmark }) {
+  return (
+    <button
+      type="button"
+      className={node.bookmarked ? 'tree-bookmark bookmarked' : 'tree-bookmark'}
+      aria-label={`Bookmark ${node.name}`}
+      aria-pressed={node.bookmarked}
+      title={node.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+      onClick={() => onToggleBookmark?.(node)}
+    >
+      <span aria-hidden="true">{node.bookmarked ? '★' : '☆'}</span>
+    </button>
+  );
+}
+
+function TreeNode({ node, depth = 0, onNavigate, onToggleBookmark }) {
   const [expanded, setExpanded] = useState(depth < 2);
 
-  // Document node
+  // Document node: the name opens it, the star bookmarks it
   if (node.type === 'document') {
     return (
-      <li className="directory-document">
-        <NavLink to={`/documents/${node.id}`} end className={linkClass} onClick={onNavigate}>
-          <span className="tree-file-icon" aria-hidden="true" />
+      <li className={node.shortcut ? 'directory-document directory-shortcut' : 'directory-document'}>
+        <div className="tree-document-row">
+          <NavLink to={`/documents/${node.id}`} end className={linkClass} onClick={onNavigate}>
+            <span className="tree-file-icon" aria-hidden="true" />
+            <span className="tree-label">{node.name}</span>
+          </NavLink>
+          <BookmarkToggle node={node} onToggleBookmark={onToggleBookmark} />
+        </div>
+      </li>
+    );
+  }
+
+  const children = node.children.length > 0 && (
+    <ul className={depth < 3 ? 'tree-children' : 'tree-children-flat'}>
+      {node.children.map((child) => (
+        <TreeNode
+          key={child.id}
+          node={child}
+          depth={depth + 1}
+          onNavigate={onNavigate}
+          onToggleBookmark={onToggleBookmark}
+        />
+      ))}
+    </ul>
+  );
+
+  // Bookmarks: shortcuts to bookmarked documents. It has no page of its own, so the
+  // whole row shows or hides the shortcuts.
+  if (node.type === 'bookmarks') {
+    return (
+      <li className="directory-folder directory-bookmarks">
+        <button
+          type="button"
+          className="tree-bookmarks-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span className="tree-toggle-icon" aria-hidden="true" />
+          <span className="tree-bookmarks-icon" aria-hidden="true">
+            ★
+          </span>
           <span className="tree-label">{node.name}</span>
-        </NavLink>
+        </button>
+        {expanded &&
+          (children || <p className="tree-empty">Star a document to keep a shortcut to it here.</p>)}
       </li>
     );
   }
@@ -34,18 +92,12 @@ function TreeNode({ node, depth = 0, onNavigate }) {
           <span className="tree-label">{node.name}</span>
         </NavLink>
       </div>
-      {expanded && node.children.length > 0 && (
-        <ul className={depth < 3 ? 'tree-children' : 'tree-children-flat'}>
-          {node.children.map((child) => (
-            <TreeNode key={child.id} node={child} depth={depth + 1} onNavigate={onNavigate} />
-          ))}
-        </ul>
-      )}
+      {expanded && children}
     </li>
   );
 }
 
-export default function DirectoryTree({ treeData, onNavigate }) {
+export default function DirectoryTree({ treeData, onNavigate, onToggleBookmark }) {
   const location = useLocation();
   if (!treeData) return null;
 
@@ -65,7 +117,7 @@ export default function DirectoryTree({ treeData, onNavigate }) {
       </NavLink>
       <ul>
         {treeData.children.map((node) => (
-          <TreeNode key={node.id} node={node} onNavigate={onNavigate} />
+          <TreeNode key={node.id} node={node} onNavigate={onNavigate} onToggleBookmark={onToggleBookmark} />
         ))}
       </ul>
     </nav>
