@@ -55,17 +55,17 @@ export function DocumentsProvider({ children }) {
     setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, ...changes } : doc)));
   }, []);
 
-  // Bookmarks save straight away (no autosave delay). The sidebar updates first and
+  // Stars save straight away (no autosave delay). The sidebar updates first and
   // goes back to how it was if the save fails; the error is passed on to the caller.
-  const setBookmarked = useCallback(
-    async (id, bookmarked) => {
-      const previous = documents.find((doc) => doc.id === id)?.bookmarked_at ?? null;
-      const bookmarkedAt = bookmarked ? new Date().toISOString() : null;
-      setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, bookmarked_at: bookmarkedAt } : doc)));
+  const setStarred = useCallback(
+    async (id, starred) => {
+      const previous = documents.find((doc) => doc.id === id)?.starred_at ?? null;
+      const starredAt = starred ? new Date().toISOString() : null;
+      setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, starred_at: starredAt } : doc)));
       try {
-        await documentsService.updateDocument(id, { bookmarked_at: bookmarkedAt });
+        await documentsService.updateDocument(id, { starred_at: starredAt });
       } catch (error) {
-        setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, bookmarked_at: previous } : doc)));
+        setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, starred_at: previous } : doc)));
         throw error;
       }
     },
@@ -116,7 +116,7 @@ export function DocumentsProvider({ children }) {
       reload,
       createDocument,
       patchDocument,
-      setBookmarked,
+      setStarred,
       deleteDocument,
       createFolder,
       patchFolder,
@@ -129,7 +129,7 @@ export function DocumentsProvider({ children }) {
       reload,
       createDocument,
       patchDocument,
-      setBookmarked,
+      setStarred,
       deleteDocument,
       createFolder,
       patchFolder,

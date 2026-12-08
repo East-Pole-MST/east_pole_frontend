@@ -1,10 +1,10 @@
 // Arranges the flat folder and document lists from the database into the tree
-// the sidebar shows. A "Bookmarks" group comes first, with shortcuts to the
-// bookmarked documents in the order they were bookmarked. Then, within each
+// the sidebar shows. A "Starred" group comes first, with shortcuts to the
+// starred documents in the order they were starred. Then, within each
 // folder, subfolders come first, then documents, each in the order they were created.
 
 export const ROOT_NAME = 'My documents';
-export const BOOKMARKS_NAME = 'Bookmarks';
+export const STARRED_NAME = 'Starred';
 
 /** What to show for a document or folder whose name is empty. */
 export function displayTitle(title) {
@@ -14,23 +14,23 @@ export function displayTitle(title) {
 export function buildTree(folders, documents) {
   const root = { id: 'my-documents', name: ROOT_NAME, type: 'folder', children: [] };
 
-  // Shortcuts only: a bookmarked document also stays in its own folder below.
-  const bookmarks = {
-    id: 'bookmarks',
-    name: BOOKMARKS_NAME,
-    type: 'bookmarks',
+  // Shortcuts only: a starred document also stays in its own folder below.
+  const starred = {
+    id: 'starred',
+    name: STARRED_NAME,
+    type: 'starred',
     children: documents
-      .filter((document) => document.bookmarked_at)
-      .sort((a, b) => a.bookmarked_at.localeCompare(b.bookmarked_at))
+      .filter((document) => document.starred_at)
+      .sort((a, b) => a.starred_at.localeCompare(b.starred_at))
       .map((document) => ({
         id: document.id,
         name: displayTitle(document.title),
         type: 'document',
-        bookmarked: true,
+        starred: true,
         shortcut: true,
       })),
   };
-  root.children.push(bookmarks);
+  root.children.push(starred);
   const folderNodes = new Map(
     folders.map((folder) => [
       folder.id,
@@ -49,7 +49,7 @@ export function buildTree(folders, documents) {
       id: document.id,
       name: displayTitle(document.title),
       type: 'document',
-      bookmarked: Boolean(document.bookmarked_at),
+      starred: Boolean(document.starred_at),
     });
   }
 

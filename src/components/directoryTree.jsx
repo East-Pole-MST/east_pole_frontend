@@ -4,27 +4,27 @@ import { NavLink, useLocation } from 'react-router-dom';
 const linkClass = ({ isActive }) => (isActive ? 'tree-link active' : 'tree-link');
 
 // The star on the right of a document row. Its name stays the same and aria-pressed
-// says whether the document is bookmarked, so screen readers announce "Bookmark
+// says whether the document is starred, so screen readers announce "Star
 // Garden plan, toggle button, pressed".
-function BookmarkToggle({ node, onToggleBookmark }) {
+function StarToggle({ node, onToggleStar }) {
   return (
     <button
       type="button"
-      className={node.bookmarked ? 'tree-bookmark bookmarked' : 'tree-bookmark'}
-      aria-label={`Bookmark ${node.name}`}
-      aria-pressed={node.bookmarked}
-      title={node.bookmarked ? 'Remove bookmark' : 'Bookmark'}
-      onClick={() => onToggleBookmark?.(node)}
+      className={node.starred ? 'tree-star starred' : 'tree-star'}
+      aria-label={`Star ${node.name}`}
+      aria-pressed={node.starred}
+      title={node.starred ? 'Unstar' : 'Star'}
+      onClick={() => onToggleStar?.(node)}
     >
-      <span aria-hidden="true">{node.bookmarked ? '★' : '☆'}</span>
+      <span aria-hidden="true">{node.starred ? '★' : '☆'}</span>
     </button>
   );
 }
 
-function TreeNode({ node, depth = 0, onNavigate, onToggleBookmark }) {
+function TreeNode({ node, depth = 0, onNavigate, onToggleStar }) {
   const [expanded, setExpanded] = useState(depth < 2);
 
-  // Document node: the name opens it, the star bookmarks it
+  // Document node: the name opens it, the star stars it
   if (node.type === 'document') {
     return (
       <li className={node.shortcut ? 'directory-document directory-shortcut' : 'directory-document'}>
@@ -33,7 +33,7 @@ function TreeNode({ node, depth = 0, onNavigate, onToggleBookmark }) {
             <span className="tree-file-icon" aria-hidden="true" />
             <span className="tree-label">{node.name}</span>
           </NavLink>
-          <BookmarkToggle node={node} onToggleBookmark={onToggleBookmark} />
+          <StarToggle node={node} onToggleStar={onToggleStar} />
         </div>
       </li>
     );
@@ -47,25 +47,25 @@ function TreeNode({ node, depth = 0, onNavigate, onToggleBookmark }) {
           node={child}
           depth={depth + 1}
           onNavigate={onNavigate}
-          onToggleBookmark={onToggleBookmark}
+          onToggleStar={onToggleStar}
         />
       ))}
     </ul>
   );
 
-  // Bookmarks: shortcuts to bookmarked documents. It has no page of its own, so the
+  // Starred: shortcuts to starred documents. It has no page of its own, so the
   // whole row shows or hides the shortcuts.
-  if (node.type === 'bookmarks') {
+  if (node.type === 'starred') {
     return (
-      <li className="directory-folder directory-bookmarks">
+      <li className="directory-folder directory-starred">
         <button
           type="button"
-          className="tree-bookmarks-toggle"
+          className="tree-starred-toggle"
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
           <span className="tree-toggle-icon" aria-hidden="true" />
-          <span className="tree-bookmarks-icon" aria-hidden="true">
+          <span className="tree-starred-icon" aria-hidden="true">
             ★
           </span>
           <span className="tree-label">{node.name}</span>
@@ -97,7 +97,7 @@ function TreeNode({ node, depth = 0, onNavigate, onToggleBookmark }) {
   );
 }
 
-export default function DirectoryTree({ treeData, onNavigate, onToggleBookmark }) {
+export default function DirectoryTree({ treeData, onNavigate, onToggleStar }) {
   const location = useLocation();
   if (!treeData) return null;
 
@@ -117,7 +117,7 @@ export default function DirectoryTree({ treeData, onNavigate, onToggleBookmark }
       </NavLink>
       <ul>
         {treeData.children.map((node) => (
-          <TreeNode key={node.id} node={node} onNavigate={onNavigate} onToggleBookmark={onToggleBookmark} />
+          <TreeNode key={node.id} node={node} onNavigate={onNavigate} onToggleStar={onToggleStar} />
         ))}
       </ul>
     </nav>
