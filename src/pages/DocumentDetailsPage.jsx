@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider.jsx';
+import BackgroundDialog from '../components/BackgroundDialog.jsx';
 import ImportImageDialog from '../components/ImportImageDialog.jsx';
 import MarkdownCanvas from '../components/markdownCanvas.jsx';
 import { useDocuments } from '../documents/DocumentsProvider.jsx';
+import { parseBackground } from '../documents/backgrounds.js';
 import { displayTitle, folderOptions } from '../documents/tree.js';
 import { useAutosave } from '../documents/useAutosave.js';
-import { getDocument, updateDocument } from '../services/documents.js';
+import { clearBackground, getDocument, updateDocument } from '../services/documents.js';
+import {
+  getImageUrls,
+  IMAGE_FOLDERS,
+  IMAGE_TYPES,
+  imageName,
+  resolveImageSrc,
+  uploadImage,
+  uploadSrc,
+  validateImage,
+} from '../services/images.js';
 
 export default function DocumentDetailsPage() {
   const { documentId } = useParams();
@@ -60,8 +73,35 @@ export default function DocumentDetailsPage() {
   return <DocumentEditor key={state.document.id} document={state.document} />;
 }
 
+// The address of the image to show behind the document, or null. Example photos ship
+// with the app; the user's own images need a signed URL from Supabase Storage.
+function useBackgroundUrl(value) {
+  const parsed = parseBackground(value);
+  const path = parsed?.kind === 'upload' ? parsed.path : null;
+  const [signed, setSigned] = useState({ path: null, url: null });
+
+  useEffect(() => {
+    if (!path) return undefined;
+    let cancelled = false;
+    getImageUrls([path])
+      .then((urls) => {
+        if (!cancelled) setSigned({ path, url: urls[path] ?? null });
+      })
+      .catch(() => {
+        if (!cancelled) setSigned({ path, url: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [path]);
+
+  if (parsed?.kind === 'stock') return parsed.image.src;
+  return path && signed.path === path ? signed.url : null;
+}
+
 function DocumentEditor({ document }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { documents, folders, patchDocument, setBookmarked, deleteDocument } = useDocuments();
   const { status, queue, retry, discard } = useAutosave((changes) => updateDocument(document.id, changes));
   const [title, setTitle] = useState(document.title);
@@ -69,6 +109,11 @@ function DocumentEditor({ document }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [choosingBackground, setChoosingBackground] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(0);
+  const [imageProblem, setImageProblem] = useState(null);
+  const [background, setBackground] = useState(document.background_image ?? null);
+  const backgroundUrl = useBackgroundUrl(background);
   const [bookmarkFailed, setBookmarkFailed] = useState(false);
   const [hasContent, setHasContent] = useState(document.content.trim() !== '');
   const canvasRef = useRef(null);
@@ -95,6 +140,48 @@ function DocumentEditor({ document }) {
     } catch {
       setBookmarkFailed(true);
     }
+  }
+
+  // Images go into the text where the cursor is. Each is uploaded to the user's own
+  // storage first; the editor then reports the new Markdown, which autosave saves.
+  async function insertImages(files) {
+    const images = Array.from(files);
+    const invalid = images.map(validateImage).find(Boolean);
+    if (invalid) {
+      setImageProblem(invalid);
+      return;
+    }
+
+    setImageProblem(null);
+    setUploadingImages((count) => count + images.length);
+    for (const file of images) {
+      try {
+        const path = await uploadImage(user.id, file, { folder: IMAGE_FOLDERS.document });
+        canvasRef.current?.insertImage({ src: uploadSrc(path), alt: imageName(path) });
+      } catch {
+        setImageProblem("Couldn't upload the image. Check your connection and try again.");
+      } finally {
+        setUploadingImages((count) => count - 1);
+      }
+    }
+  }
+
+  function handleImageInput(event) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length > 0) insertImages(files);
+  }
+
+  // Saved like any other change, so it shows "Saved" and can be retried.
+  function chooseBackground(value) {
+    setBackground(value);
+    queue({ background_image: value });
+  }
+
+  // The image is gone from storage: no document should keep pointing at it.
+  async function handleImageDeleted(value) {
+    if (background === value) chooseBackground(null);
+    await clearBackground(value);
   }
 
   function handleTitleChange(event) {
@@ -127,66 +214,115 @@ function DocumentEditor({ document }) {
   }
 
   return (
-    <section className="document-page">
-      <div className="document-toolbar">
-        <SaveStatus status={status} onRetry={retry} />
-        <div className="document-actions">
-          <label className="location-field">
-            <span>Folder</span>
-            <select value={folderId} onChange={handleMove}>
-              {folderOptions(folders).map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" className="page-button" onClick={() => setImporting(true)}>
-            Import image
-          </button>
-          <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
-            {deleting ? 'Deleting…' : 'Delete'}
-          </button>
-          <button
-            type="button"
-            className={bookmarked ? 'document-bookmark bookmarked' : 'document-bookmark'}
-            aria-pressed={bookmarked}
-            title={bookmarked ? 'Remove bookmark' : 'Bookmark this document'}
-            onClick={handleBookmark}
-          >
-            <span aria-hidden="true">{bookmarked ? '★' : '☆'}</span> Bookmark
-          </button>
+    <>
+      {/* Outside the document's section, so the section (the paper) sits above it. */}
+      {backgroundUrl && (
+        <div className="document-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${backgroundUrl}")` }} />
+      )}
+      <section className={backgroundUrl ? 'document-page has-background' : 'document-page'}>
+        <div className="document-toolbar">
+          <SaveStatus status={status} onRetry={retry} />
+          <div className="document-actions">
+            <label className="location-field">
+              <span>Folder</span>
+              <select value={folderId} onChange={handleMove}>
+                {folderOptions(folders).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={uploadingImages > 0 ? 'page-button file-button busy' : 'page-button file-button'}>
+              Insert image
+              <input
+                className="visually-hidden"
+                type="file"
+                accept={IMAGE_TYPES.join(',')}
+                multiple
+                onChange={handleImageInput}
+              />
+            </label>
+            <button type="button" className="page-button" onClick={() => setImporting(true)}>
+              Read from image
+            </button>
+            <button
+              type="button"
+              className="page-button"
+              aria-haspopup="dialog"
+              onClick={() => setChoosingBackground(true)}
+            >
+              Background
+            </button>
+            <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+            <button
+              type="button"
+              className={bookmarked ? 'document-bookmark bookmarked' : 'document-bookmark'}
+              aria-pressed={bookmarked}
+              title={bookmarked ? 'Remove bookmark' : 'Bookmark this document'}
+              onClick={handleBookmark}
+            >
+              <span aria-hidden="true">{bookmarked ? '★' : '☆'}</span> Bookmark
+            </button>
+          </div>
         </div>
-      </div>
-      {deleteFailed && (
-        <p className="document-error" role="alert">
-          Couldn&apos;t delete this document. Check your connection and try again.
-        </p>
-      )}
-      {bookmarkFailed && (
-        <p className="document-error" role="alert">
-          Couldn&apos;t update the bookmark. Check your connection and try again.
-        </p>
-      )}
+        {deleteFailed && (
+          <p className="document-error" role="alert">
+            Couldn&apos;t delete this document. Check your connection and try again.
+          </p>
+        )}
+        {uploadingImages > 0 && (
+          <p className="document-notice" role="status">
+            Uploading {uploadingImages === 1 ? 'image' : `${uploadingImages} images`}…
+          </p>
+        )}
+        {imageProblem && (
+          <p className="document-error" role="alert">
+            {imageProblem}
+          </p>
+        )}
+        {bookmarkFailed && (
+          <p className="document-error" role="alert">
+            Couldn&apos;t update the bookmark. Check your connection and try again.
+          </p>
+        )}
 
-      <h1 className="document-title">
-        <input
-          aria-label="Title"
-          placeholder="Untitled"
-          value={title}
-          onChange={handleTitleChange}
-          autoFocus={document.title === 'Untitled' && document.content === ''}
+        <h1 className="document-title">
+          <input
+            aria-label="Title"
+            placeholder="Untitled"
+            value={title}
+            onChange={handleTitleChange}
+            autoFocus={document.title === 'Untitled' && document.content === ''}
+          />
+        </h1>
+        <MarkdownCanvas
+          ref={canvasRef}
+          content={document.content}
+          onChange={handleContentChange}
+          onImageFiles={insertImages}
+          resolveImageSrc={resolveImageSrc}
         />
-      </h1>
-      <MarkdownCanvas ref={canvasRef} content={document.content} onChange={handleContentChange} />
-      {importing && (
-        <ImportImageDialog
-          hasContent={hasContent}
-          onInsert={handleImportInsert}
-          onClose={() => setImporting(false)}
-        />
-      )}
-    </section>
+        {choosingBackground && (
+          <BackgroundDialog
+            userId={user.id}
+            current={background}
+            onChoose={chooseBackground}
+            onImageDeleted={handleImageDeleted}
+            onClose={() => setChoosingBackground(false)}
+          />
+        )}
+        {importing && (
+          <ImportImageDialog
+            hasContent={hasContent}
+            onInsert={handleImportInsert}
+            onClose={() => setImporting(false)}
+          />
+        )}
+      </section>
+    </>
   );
 }
 

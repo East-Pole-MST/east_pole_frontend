@@ -39,7 +39,7 @@ The app uses Supabase Auth with email and password. Every page except `/login` n
 - **Confirmation links:** the link returns to the address the app is running on, including its base path. That address must be listed in Supabase Dashboard → Authentication → URL Configuration → **Redirect URLs**: `http://localhost:5173/` for local development and `https://east-pole-mst.github.io/east_pole_frontend/` for the published site. Otherwise Supabase sends people to the project's Site URL instead.
 - **Code:** `src/auth/AuthProvider.jsx` holds the session and exposes `useAuth()` (`user`, `session`, `loading`, `signIn`, `signUp`, `signOut`). `src/auth/RequireAuth.jsx` guards the routes in `src/services/routes.jsx`.
 
-Tests replace the Supabase client, including the `documents` table, with a fake (see `src/App.test.jsx`), so `npm test` needs no `.env` and never contacts Supabase.
+Tests replace the Supabase client, including the `documents` and `folders` tables and Storage, with a fake (see `src/App.test.jsx`), so `npm test` needs no `.env` and never contacts Supabase.
 
 ## Documents
 
@@ -51,7 +51,10 @@ Documents are rows in the `documents` table in Supabase: a title and Markdown co
 - **Folders:** **+ New folder** creates a folder and opens its page (`/folders/:id`). There you rename it, move it with the **Inside** menu, add documents or subfolders to it, or delete it. Folders can sit inside folders; the menu never offers a folder's own subfolders, and the database refuses them too. Deleting a folder never deletes documents: its contents move up into the folder that contained it.
 - **Moving documents:** the **Folder** menu at the top of a document moves it. The move saves like any other change.
 - **Bookmarks:** the star on the right of a document in the sidebar, or **Bookmark** at the top right of an open document, bookmarks it. Bookmarked documents appear as shortcuts in the **Bookmarks** group at the top of the sidebar, in the order they were bookmarked, and also stay in their own folder. The bookmark saves at once to `documents.bookmarked_at` (a timestamp, or `null`). If saving fails, the star goes back and the page says so.
-- **Code:** `src/services/documents.js` and `src/services/folders.js` hold every Supabase query. `src/documents/DocumentsProvider.jsx` keeps the folder and document lists (`useDocuments()`), `src/documents/tree.js` arranges them into the sidebar tree, and `src/documents/useAutosave.js` handles saving.
+- **Images in the text:** **Insert image** at the top of a document uploads one or more images (PNG, JPEG, WebP or GIF, up to 5 MB each) and puts them where the cursor is, or at the end if you haven't clicked into the text yet. Pasting or dropping an image into the text does the same. The Markdown keeps a lasting reference, `![name](upload:<path>)`, and the editor shows it through a signed URL each time the document opens. If the file can no longer be opened, its name is shown in a dashed box instead.
+- **Backgrounds:** **Background** at the top of a document puts a photo behind it: one of six example photos, or one of the user's own images. **Upload an image** accepts PNG, JPEG, WebP or GIF up to 5 MB, and uses the image right away. The document then sits on a sheet of paper over the photo so the text stays readable. The choice saves like any other change, to `documents.background_image` (`stock:<id>`, `upload:<path>` or `null`). Deleting one of your images also takes it off every document that used it.
+- **Images:** uploads go to the private `attachments` bucket in Supabase Storage, under `<user id>/backgrounds/`. Storage policies let each user upload, list, open and delete only their own files, and the bucket itself refuses other file types and anything over 5 MB. The app shows uploads through signed URLs that expire after an hour. The example photos ship with the app in `src/assets/backgrounds/` (from Unsplash; see `CREDITS.md` there).
+- **Code:** `src/services/documents.js`, `src/services/folders.js` and `src/services/images.js` hold every Supabase query. `src/documents/DocumentsProvider.jsx` keeps the folder and document lists (`useDocuments()`), `src/documents/tree.js` arranges them into the sidebar tree, `src/documents/backgrounds.js` lists the example photos and reads background values, and `src/documents/useAutosave.js` handles saving.
 
 The `documents` and `folders` tables must exist in the Supabase project before this works. If it doesn't, the sidebar shows "Couldn't load your documents".
 
@@ -103,9 +106,9 @@ GitHub Actions runs the test suite and production build on pull requests targeti
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull request checklist.
 
-## Import text from an image (OCR)
+## Read text from an image (OCR)
 
-On a document page, **Import image** opens a dialog:
+On a document page, **Read from image** opens a dialog. It adds the recognized text only, never the picture; use **Insert image** to put the picture itself in the document.
 
 1. Choose one PNG or JPEG (up to 1 MB). A preview is shown.
 2. **Read text** sends it to the `ocr` Supabase Edge Function (`src/services/ocr.js`) with the signed-in user's session. The OCR provider key stays on the server.
