@@ -1,7 +1,20 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
+import { anchorAt, positionForAnchor } from './bookmarkAnchors.js';
+import { BookmarkDecorations } from './bookmarkDecorations.js';
+
+// Two measured lists are the same when they mark the same anchors in the same
+// places. Measuring runs after every edit and resize, so this stops a re-render when
+// nothing actually moved.
+function sameAnchors(current, next) {
+  if (current.length !== next.length) return false;
+  return current.every((item, index) => {
+    const other = next[index];
+    return item.id === other.id && item.label === other.label && item.top === other.top;
+  });
+}
 
 // `content` is only the starting Markdown. After that the editor owns the text and
 // reports each change to `onChange(markdown)`.
@@ -9,12 +22,31 @@ import { Markdown } from '@tiptap/markdown';
 // A ref exposes insertMarkdown(markdown, { replace }) for importing recognized text.
 // It parses the Markdown into editor nodes (never raw HTML) and goes through the normal
 // editor transaction, so undo works and the change is reported through `onChange`.
-const MarkdownCanvas = forwardRef(function MarkdownCanvas({ content = '', editable = true, onChange }, ref) {
+//
+// `bookmarks` are drawn as dots in the page's right-hand margin. Each dot is measured
+// from its anchor after every edit, so it stays beside its line as the text reflows.
+const MarkdownCanvas = forwardRef(function MarkdownCanvas({ content = '', editable = true, onChange, bookmarks = [] }, ref) {
   // The editor is created once, so read the latest onChange through a ref.
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  // The decoration plugin reads the latest bookmarks through a ref.
+  const bookmarksRef = useRef(bookmarks);
+  useEffect(() => {
+    bookmarksRef.current = bookmarks;
+  }, [bookmarks]);
+
+  // Redraw the markers when bookmarks are added or removed. The transaction is
+  // meta-only and kept out of the undo history, so it never changes the document and
+  // autosave does not mistake it for an edit.
+  const lastBookmarksRef = useRef(bookmarks);
+
+  // The page box, plus the dots drawn in its right-hand margin: one per bookmark,
+  // with `top` measured from the top of the page box so they stay beside their text.
+  const pageRef = useRef(null);
+  const [anchors, setAnchors] = useState([]);
 
   const editor = useEditor({
     extensions: [
@@ -22,6 +54,7 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas({ content = '', editab
       Markdown.configure({
         html: false,
       }),
+      BookmarkDecorations({ getBookmarks: () => bookmarksRef.current }),
     ],
     content,
     contentType: 'markdown',
@@ -36,9 +69,115 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas({ content = '', editab
     },
   });
 
+  useEffect(() => {
+    if (!editor) return;
+    if (lastBookmarksRef.current === bookmarks) return;
+    lastBookmarksRef.current = bookmarks;
+
+    editor.view.dispatch(
+      editor.state.tr.setMeta('bookmarkRefresh', true).setMeta('addToHistory', false),
+    );
+  }, [editor, bookmarks]);
+
+  // Finds where each bookmark's anchor sits on the rendered page.
+  const measureAnchors = useCallback(() => {
+    const page = pageRef.current;
+    if (!editor || !page) return;
+
+    const pageTop = page.getBoundingClientRect().top;
+
+    // The vertical middle of the line an anchor is on. The caret rect is the exact
+    // answer; the widget's own box (or its top) is the fallback for engines that
+    // cannot measure a position, such as jsdom.
+    const middleOf = (bookmark, position) => {
+      try {
+        const coords = editor.view.coordsAtPos(position);
+        if (Number.isFinite(coords?.top)) {
+          const height = coords.bottom - coords.top;
+          return height > 0 ? coords.top + height / 2 : coords.top;
+        }
+      } catch {
+        // Measuring the position is not possible here; use the element instead.
+      }
+
+      const marker = editor.view.dom.querySelector(`[data-bookmark-id="${bookmark.id}"]`);
+      if (!marker) return null;
+      const rect = marker.getBoundingClientRect();
+      return rect.height > 0 ? rect.top + rect.height / 2 : rect.top;
+    };
+
+    const next = [];
+
+    for (const bookmark of bookmarksRef.current) {
+      const position = positionForAnchor(editor.state.doc, bookmark);
+      // The text this bookmark pointed at is gone, so there is nothing to mark.
+      if (position === null) continue;
+
+      const middle = middleOf(bookmark, position);
+      if (middle === null) continue;
+
+      // Half-pixel steps: sub-pixel layout jitter should not cause a re-render.
+      const top = Math.round((middle - pageTop) * 2) / 2;
+      next.push({ id: bookmark.id, label: bookmark.label ?? '', top });
+    }
+
+    setAnchors((current) => (sameAnchors(current, next) ? current : next));
+  }, [editor]);
+
+  // Keep the dots beside their text: once the editor has drawn, after every edit,
+  // when the window changes width, and once webfonts have settled.
+  useEffect(() => {
+    if (!editor) return;
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) measureAnchors();
+    };
+
+    const timer = setTimeout(run, 0);
+    editor.on('update', run);
+    window.addEventListener('resize', run);
+    // jsdom has no ResizeObserver, so it is optional.
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(run) : null;
+    observer?.observe(editor.view.dom);
+    document.fonts?.ready?.then(run, () => {});
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      editor.off('update', run);
+      window.removeEventListener('resize', run);
+      observer?.disconnect();
+    };
+  }, [editor, measureAnchors, bookmarks]);
+
+  /** Scrolls to a bookmark and puts the cursor there. False when its text is gone. */
+  const jumpToBookmark = useCallback(
+    (bookmark) => {
+      if (!editor || !bookmark) return false;
+      const position = positionForAnchor(editor.state.doc, bookmark);
+      if (position === null) return false;
+
+      const marker = editor.view.dom.querySelector(`[data-bookmark-id="${bookmark.id}"]`);
+      // jsdom and some embedded webviews have no scrollIntoView on elements, so call
+      // it only when it exists. An optional call keeps `this` bound to the element.
+      marker?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+      editor.commands.setTextSelection(position);
+      return true;
+    },
+    [editor],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
+      /** The name-able anchor at the cursor, or null when the editor is not ready. */
+      getAnchorAtCursor() {
+        if (!editor) return null;
+        return anchorAt(editor.state.doc, editor.state.selection.from);
+      },
+
+      jumpTo: jumpToBookmark,
+
       insertMarkdown(markdown, { replace = false } = {}) {
         if (!editor || !markdown.trim()) return false;
         const chain = editor.chain().focus();
@@ -51,12 +190,33 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas({ content = '', editab
           .run();
       },
     }),
-    [editor],
+    [editor, jumpToBookmark],
   );
 
+  function handleDotClick(id) {
+    jumpToBookmark(bookmarksRef.current.find((bookmark) => bookmark.id === id));
+  }
+
   return (
-    <div className="markdown-canvas">
+    <div className="markdown-canvas" ref={pageRef}>
       <EditorContent editor={editor} />
+
+      {/* The indicators: one dot per bookmark, in the page's right-hand margin. */}
+      {anchors.length > 0 && (
+        <div className="bookmark-gutter">
+          {anchors.map((anchor) => (
+            <button
+              key={anchor.id}
+              type="button"
+              className="bookmark-dot"
+              style={{ top: `${anchor.top}px` }}
+              title={anchor.label || 'Bookmark'}
+              aria-label={`Jump to bookmark ${anchor.label || 'Bookmark'}`}
+              onClick={() => handleDotClick(anchor.id)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 });
