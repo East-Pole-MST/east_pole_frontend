@@ -141,7 +141,81 @@ const fakeDb = vi.hoisted(() => {
   };
 });
 
-vi.mock('./utils/supabase.js', () => ({ supabase: { auth: fakeAuth, from: fakeDb.from, rpc: fakeDb.rpc } }));
+// A stand-in for Supabase Storage's private "attachments" bucket: files are kept in
+// memory, and signed URLs look like https://storage.test/<path>?token=signed.
+// Storage policies aren't modelled: every file belongs to the signed-in test user.
+const fakeStorage = vi.hoisted(() => {
+  let files = [];
+  let nextId = 1;
+  const failures = {};
+  const takeFailure = (op) => {
+    const failure = failures[op];
+    delete failures[op];
+    return failure;
+  };
+
+  const bucket = {
+    list: vi.fn(async (folder) => {
+      const failure = takeFailure('list');
+      if (failure) return { data: null, error: failure };
+      const items = files
+        .filter((file) => file.path.startsWith(`${folder}/`) && !file.path.slice(folder.length + 1).includes('/'))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((file) => ({ id: file.id, name: file.path.slice(folder.length + 1), created_at: file.created_at }));
+      return { data: items, error: null };
+    }),
+    upload: vi.fn(async (path, file, options) => {
+      const failure = takeFailure('upload');
+      if (failure) return { data: null, error: failure };
+      if (files.some((existing) => existing.path === path)) {
+        return { data: null, error: { message: 'The resource already exists' } };
+      }
+      files.push({
+        id: `file-${nextId}`,
+        path,
+        type: options?.contentType,
+        created_at: new Date(Date.UTC(2026, 11, 8, 12, 0, nextId++)).toISOString(),
+      });
+      return { data: { path }, error: null };
+    }),
+    createSignedUrls: vi.fn(async (paths) => {
+      const failure = takeFailure('sign');
+      if (failure) return { data: null, error: failure };
+      const data = paths.map((path) =>
+        files.some((file) => file.path === path)
+          ? { path, signedUrl: `https://storage.test/${path}?token=signed`, error: null }
+          : { path, signedUrl: null, error: 'Object not found' },
+      );
+      return { data, error: null };
+    }),
+    remove: vi.fn(async (paths) => {
+      const failure = takeFailure('remove');
+      if (failure) return { data: null, error: failure };
+      const removed = files.filter((file) => paths.includes(file.path));
+      files = files.filter((file) => !paths.includes(file.path));
+      return { data: removed.map((file) => ({ name: file.path })), error: null };
+    }),
+  };
+
+  return {
+    reset(seed = []) {
+      files = seed.map((file) => ({ ...file }));
+      nextId = 1;
+      Object.keys(failures).forEach((op) => delete failures[op]);
+    },
+    files: () => files,
+    // Makes the next call of this kind fail: 'list', 'upload', 'sign' or 'remove'.
+    failNext(op) {
+      failures[op] = { message: 'Network request failed' };
+    },
+    bucket,
+    from: vi.fn(() => bucket),
+  };
+});
+
+vi.mock('./utils/supabase.js', () => ({
+  supabase: { auth: fakeAuth, from: fakeDb.from, rpc: fakeDb.rpc, storage: { from: fakeStorage.from } },
+}));
 
 const USER_ID = '7d3c1f9e-0000-4000-8000-000000000001';
 const EMAIL = 'writer@example.com';
@@ -199,6 +273,7 @@ const SAVE_TIMEOUT = { timeout: 3000 };
 beforeEach(() => {
   fakeAuth.setSession(null);
   fakeDb.reset({ documents: [WELCOME, GARDEN, MORNING], folders: [WRITING, DRAFTS] });
+  fakeStorage.reset();
   vi.clearAllMocks();
 });
 
@@ -624,6 +699,150 @@ describe('bookmarks', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't update the bookmark.");
     expect(screen.getByRole('button', { name: 'Bookmark' }).getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('document backgrounds', () => {
+  const BEACH = { id: 'file-beach', path: `${USER_ID}/backgrounds/1a2b3c4d-beach.jpg`, created_at: '2026-12-06T09:00:00.000Z' };
+
+  beforeEach(() => {
+    fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
+  });
+
+  // The image behind the document, or null when there is none.
+  function backdropImage() {
+    return document.querySelector('.document-backdrop')?.style.backgroundImage ?? null;
+  }
+
+  async function openPicker() {
+    fireEvent.click(screen.getByRole('button', { name: 'Background' }));
+    return within(await screen.findByRole('dialog', { name: 'Background' }));
+  }
+
+  it('sets an example photo as the background and saves it', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    expect(backdropImage()).toBeNull();
+
+    const picker = await openPicker();
+    fireEvent.click(picker.getByRole('button', { name: 'Calm sea' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(backdropImage()).toMatch('calm-sea');
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.row('documents', GARDEN.id).background_image).toBe('stock:calm-sea');
+  });
+
+  it('shows the saved background when the document opens, and removes it', async () => {
+    fakeDb.row('documents', GARDEN.id).background_image = 'stock:fjord';
+    renderApp();
+    await openDocument('Garden plan');
+    expect(backdropImage()).toMatch('fjord');
+
+    const picker = await openPicker();
+    expect(picker.getByRole('button', { name: 'Fjord' }).getAttribute('aria-pressed')).toBe('true');
+    expect(picker.getByRole('button', { name: 'No background' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(picker.getByRole('button', { name: 'No background' }));
+
+    expect(backdropImage()).toBeNull();
+    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).background_image).toBeNull(), SAVE_TIMEOUT);
+  });
+
+  it('uploads an image to the user’s own folder and uses it as the background', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    const picker = await openPicker();
+    expect(await picker.findByText('Images you upload appear here.')).toBeTruthy();
+
+    const file = new File(['png bytes'], 'Beach Photo (2).PNG', { type: 'image/png' });
+    fireEvent.change(picker.getByLabelText('Upload an image'), { target: { files: [file] } });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [uploaded] = fakeStorage.files();
+    expect(uploaded.path).toMatch(new RegExp(`^${USER_ID}/backgrounds/[0-9a-f]{8}-beach-photo-2\\.png$`));
+    expect(uploaded.type).toBe('image/png');
+    await waitFor(() => expect(backdropImage()).toMatch(`https://storage.test/${uploaded.path}`));
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.row('documents', GARDEN.id).background_image).toBe(`upload:${uploaded.path}`);
+
+    const reopened = await openPicker();
+    expect((await reopened.findByRole('button', { name: 'beach photo 2' })).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('refuses files that are not images or are too large, without uploading them', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    const picker = await openPicker();
+    const input = picker.getByLabelText('Upload an image');
+
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })] } });
+    expect(picker.getByRole('alert').textContent).toBe('Only PNG, JPEG, WebP and GIF images can be uploaded.');
+
+    const huge = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [huge] } });
+    expect(picker.getByRole('alert').textContent).toBe('That image is too large. Use one under 5 MB.');
+
+    expect(fakeStorage.bucket.upload).not.toHaveBeenCalled();
+    expect(backdropImage()).toBeNull();
+  });
+
+  it('says so when an upload fails and leaves the background as it was', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    const picker = await openPicker();
+    fakeStorage.failNext('upload');
+
+    const file = new File(['png bytes'], 'beach.png', { type: 'image/png' });
+    fireEvent.change(picker.getByLabelText('Upload an image'), { target: { files: [file] } });
+
+    expect((await picker.findByRole('alert')).textContent).toMatch("Couldn't upload that image.");
+    expect(screen.getByRole('dialog', { name: 'Background' })).toBeTruthy();
+    expect(backdropImage()).toBeNull();
+    expect(fakeDb.row('documents', GARDEN.id).background_image ?? null).toBeNull();
+  });
+
+  it('deletes one of the user’s images and takes it off every document that used it', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fakeStorage.reset([BEACH]);
+    fakeDb.row('documents', GARDEN.id).background_image = `upload:${BEACH.path}`;
+    fakeDb.row('documents', MORNING.id).background_image = `upload:${BEACH.path}`;
+    renderApp();
+    await openDocument('Garden plan');
+    await waitFor(() => expect(backdropImage()).toMatch(`https://storage.test/${BEACH.path}`));
+
+    const picker = await openPicker();
+    expect((await picker.findByRole('button', { name: 'beach' })).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(picker.getByRole('button', { name: 'Delete beach' }));
+
+    await waitFor(() => expect(picker.queryByRole('button', { name: 'beach' })).toBeNull());
+    expect(window.confirm).toHaveBeenCalledWith('Delete "beach"? Documents that use it go back to no background.');
+    expect(fakeStorage.files()).toEqual([]);
+    expect(backdropImage()).toBeNull();
+    await waitFor(() => expect(fakeDb.row('documents', MORNING.id).background_image).toBeNull());
+    await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), SAVE_TIMEOUT);
+    expect(fakeDb.row('documents', GARDEN.id).background_image).toBeNull();
+  });
+
+  it('opens the document without a background when its image can no longer be found', async () => {
+    fakeDb.row('documents', GARDEN.id).background_image = `upload:${USER_ID}/backgrounds/0000aaaa-gone.png`;
+    renderApp();
+    await openDocument('Garden plan');
+
+    await waitFor(() => expect(fakeStorage.bucket.createSignedUrls).toHaveBeenCalled());
+    expect(backdropImage()).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Spring' })).toBeTruthy();
+  });
+
+  it('closes the picker with Escape without changing anything', async () => {
+    renderApp();
+    await openDocument('Garden plan');
+    await openPicker();
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Background' }), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(fakeDb.row('documents', GARDEN.id).background_image ?? null).toBeNull();
   });
 });
 

@@ -7,7 +7,7 @@ import { supabase } from '../utils/supabase.js';
 // Each function returns plain data or throws the Supabase error.
 
 const SUMMARY_COLUMNS = 'id, title, folder_id, bookmarked_at, created_at';
-const DOCUMENT_COLUMNS = 'id, title, content, folder_id, bookmarked_at, created_at';
+const DOCUMENT_COLUMNS = 'id, title, content, folder_id, bookmarked_at, background_image, created_at';
 
 // Postgres: a value that isn't a valid UUID, such as an old link like /documents/garden-plan
 const INVALID_TEXT_REPRESENTATION = '22P02';
@@ -54,7 +54,7 @@ export async function createDocument(ownerId, { title = 'Untitled', content = ''
   return data;
 }
 
-/** Saves any of { title, content, folder_id, bookmarked_at }. Throws DocumentNotFoundError if the row is gone. */
+/** Saves any of { title, content, folder_id, bookmarked_at, background_image }. Throws DocumentNotFoundError if the row is gone. */
 export async function updateDocument(id, changes) {
   const { data, error } = await supabase
     .from('documents')
@@ -69,5 +69,11 @@ export async function updateDocument(id, changes) {
 
 export async function deleteDocument(id) {
   const { error } = await supabase.from('documents').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/** Takes a background off every document that uses it, for example after its image is deleted. */
+export async function clearBackground(value) {
+  const { error } = await supabase.from('documents').update({ background_image: null }).eq('background_image', value);
   if (error) throw error;
 }
