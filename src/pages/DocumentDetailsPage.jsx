@@ -102,7 +102,7 @@ function useBackgroundUrl(value) {
 function DocumentEditor({ document }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { documents, folders, patchDocument, setBookmarked, deleteDocument } = useDocuments();
+  const { documents, folders, patchDocument, setStarred, deleteDocument } = useDocuments();
   const { status, queue, retry, discard } = useAutosave((changes) => updateDocument(document.id, changes));
   const [title, setTitle] = useState(document.title);
   const [folderId, setFolderId] = useState(document.folder_id ?? '');
@@ -114,7 +114,7 @@ function DocumentEditor({ document }) {
   const [imageProblem, setImageProblem] = useState(null);
   const [background, setBackground] = useState(document.background_image ?? null);
   const backgroundUrl = useBackgroundUrl(background);
-  const [bookmarkFailed, setBookmarkFailed] = useState(false);
+  const [starFailed, setStarFailed] = useState(false);
   const [hasContent, setHasContent] = useState(document.content.trim() !== '');
   const canvasRef = useRef(null);
 
@@ -129,16 +129,16 @@ function DocumentEditor({ document }) {
     canvasRef.current?.insertMarkdown(markdown, { replace });
   }
 
-  // The sidebar list is the source of truth, so a bookmark added there shows here too.
+  // The sidebar list is the source of truth, so a star added there shows here too.
   const listed = documents.find((doc) => doc.id === document.id);
-  const bookmarked = Boolean(listed ? listed.bookmarked_at : document.bookmarked_at);
+  const starred = Boolean(listed ? listed.starred_at : document.starred_at);
 
-  async function handleBookmark() {
-    setBookmarkFailed(false);
+  async function handleStar() {
+    setStarFailed(false);
     try {
-      await setBookmarked(document.id, !bookmarked);
+      await setStarred(document.id, !starred);
     } catch {
-      setBookmarkFailed(true);
+      setStarFailed(true);
     }
   }
 
@@ -259,12 +259,12 @@ function DocumentEditor({ document }) {
             </button>
             <button
               type="button"
-              className={bookmarked ? 'document-bookmark bookmarked' : 'document-bookmark'}
-              aria-pressed={bookmarked}
-              title={bookmarked ? 'Remove bookmark' : 'Bookmark this document'}
-              onClick={handleBookmark}
+              className={starred ? 'document-star starred' : 'document-star'}
+              aria-pressed={starred}
+              title={starred ? 'Unstar' : 'Star this document'}
+              onClick={handleStar}
             >
-              <span aria-hidden="true">{bookmarked ? '★' : '☆'}</span> Bookmark
+              <span aria-hidden="true">{starred ? '★' : '☆'}</span> Star
             </button>
           </div>
         </div>
@@ -283,9 +283,9 @@ function DocumentEditor({ document }) {
             {imageProblem}
           </p>
         )}
-        {bookmarkFailed && (
+        {starFailed && (
           <p className="document-error" role="alert">
-            Couldn&apos;t update the bookmark. Check your connection and try again.
+            Couldn&apos;t update the star. Check your connection and try again.
           </p>
         )}
 

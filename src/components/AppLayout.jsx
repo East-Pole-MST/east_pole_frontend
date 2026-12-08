@@ -7,12 +7,12 @@ import DirectoryTree from './directoryTree.jsx';
 
 export default function AppLayout() {
   const { user, signOut } = useAuth();
-  const { documents, folders, status, reload, createDocument, createFolder, setBookmarked } = useDocuments();
+  const { documents, folders, status, reload, createDocument, createFolder, setStarred } = useDocuments();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [creating, setCreating] = useState(null); // 'document' | 'folder' | null
   const [createFailed, setCreateFailed] = useState(null);
-  const [bookmarkFailed, setBookmarkFailed] = useState(false);
+  const [starFailed, setStarFailed] = useState(false);
   const toggleRef = useRef(null);
   const contentRef = useRef(null);
 
@@ -53,12 +53,12 @@ export default function AppLayout() {
     }
   }
 
-  async function handleToggleBookmark(node) {
-    setBookmarkFailed(false);
+  async function handleToggleStar(node) {
+    setStarFailed(false);
     try {
-      await setBookmarked(node.id, !node.bookmarked);
+      await setStarred(node.id, !node.starred);
     } catch {
-      setBookmarkFailed(true);
+      setStarFailed(true);
     }
   }
 
@@ -94,11 +94,11 @@ export default function AppLayout() {
           <DirectoryTree
             treeData={documentTree}
             onNavigate={closeSidebar}
-            onToggleBookmark={handleToggleBookmark}
+            onToggleStar={handleToggleStar}
           />
-          {bookmarkFailed && (
+          {starFailed && (
             <p className="sidebar-message" role="alert">
-              Couldn&apos;t update the bookmark. Try again.
+              Couldn&apos;t update the star. Try again.
             </p>
           )}
           {status === 'loading' && (

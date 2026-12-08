@@ -6,8 +6,8 @@ import { supabase } from '../utils/supabase.js';
 //
 // Each function returns plain data or throws the Supabase error.
 
-const SUMMARY_COLUMNS = 'id, title, folder_id, bookmarked_at, created_at';
-const DOCUMENT_COLUMNS = 'id, title, content, folder_id, bookmarked_at, background_image, created_at';
+const SUMMARY_COLUMNS = 'id, title, folder_id, starred_at, created_at';
+const DOCUMENT_COLUMNS = 'id, title, content, folder_id, starred_at, background_image, created_at';
 
 // Postgres: a value that isn't a valid UUID, such as an old link like /documents/garden-plan
 const INVALID_TEXT_REPRESENTATION = '22P02';
@@ -54,7 +54,7 @@ export async function createDocument(ownerId, { title = 'Untitled', content = ''
   return data;
 }
 
-/** Saves any of { title, content, folder_id, bookmarked_at, background_image }. Throws DocumentNotFoundError if the row is gone. */
+/** Saves any of { title, content, folder_id, starred_at, background_image }. Throws DocumentNotFoundError if the row is gone. */
 export async function updateDocument(id, changes) {
   const { data, error } = await supabase
     .from('documents')
