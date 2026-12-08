@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import ImportImageDialog from '../components/ImportImageDialog.jsx';
 import MarkdownCanvas from '../components/markdownCanvas.jsx';
 import { useDocuments } from '../documents/DocumentsProvider.jsx';
 import { displayTitle, folderOptions } from '../documents/tree.js';
@@ -67,6 +68,20 @@ function DocumentEditor({ document }) {
   const [folderId, setFolderId] = useState(document.folder_id ?? '');
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [hasContent, setHasContent] = useState(document.content.trim() !== '');
+  const canvasRef = useRef(null);
+
+  function handleContentChange(content) {
+    setHasContent(content.trim() !== '');
+    queue({ content });
+  }
+
+  // Runs only after the user confirmed in the import dialog. The editor reports the
+  // change through onChange, so the normal autosave path persists it.
+  function handleImportInsert(markdown, { replace }) {
+    canvasRef.current?.insertMarkdown(markdown, { replace });
+  }
 
   function handleTitleChange(event) {
     const nextTitle = event.target.value;
@@ -112,6 +127,9 @@ function DocumentEditor({ document }) {
               ))}
             </select>
           </label>
+          <button type="button" className="page-button" onClick={() => setImporting(true)}>
+            Import image
+          </button>
           <button type="button" className="document-delete" onClick={handleDelete} disabled={deleting}>
             {deleting ? 'Deleting…' : 'Delete'}
           </button>
@@ -132,7 +150,14 @@ function DocumentEditor({ document }) {
           autoFocus={document.title === 'Untitled' && document.content === ''}
         />
       </h1>
-      <MarkdownCanvas content={document.content} onChange={(content) => queue({ content })} />
+      <MarkdownCanvas ref={canvasRef} content={document.content} onChange={handleContentChange} />
+      {importing && (
+        <ImportImageDialog
+          hasContent={hasContent}
+          onInsert={handleImportInsert}
+          onClose={() => setImporting(false)}
+        />
+      )}
     </section>
   );
 }
