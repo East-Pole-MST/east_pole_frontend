@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
 afterEach(() => {
-  cleanup();
-  localStorage.clear();
+    cleanup();
+    window.localStorage?.clear();
 });
 
 function renderApp() {

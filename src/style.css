@@ -682,3 +682,64 @@ textarea:focus-visible {
     min-height: 44px;
   }
 }
+.integration-page {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 24px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.integration-page form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.integration-page label {
+    display: block;
+    margin-top: 12px;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.integration-page input,
+.integration-page textarea {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    box-sizing: border-box;
+}
+
+.integration-page button {
+    padding: 10px 15px;
+    margin: 5px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--green);
+    color: white;
+    cursor: pointer;
+}
+
+.integration-page button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.integration-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.integration-page [role="alert"] {
+    color: #b91c1c;
+}
+
+.integration-page [role="status"] {
+    color: #32664a;
+}

@@ -30,3 +30,6 @@ Thumbs.db
 !.vscode/launch.json
 *.swp
 *.swo
+playwright-report/
+test-results/
+playwright/.auth/
