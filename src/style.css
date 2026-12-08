@@ -1486,3 +1486,193 @@ textarea:focus-visible {
   color: var(--green);
   font-weight: 600;
 }
+
+/* Document backgrounds: the image fills the writing area behind the document, and the
+   document sits on a sheet of paper so the text stays easy to read. The image is fixed
+   to the window (so it doesn't stretch with a long document), and the document is
+   layered above it. */
+.document-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 260px; /* the sidebar's width */
+  z-index: 0;
+  background-color: var(--color-surface);
+  background-position: center;
+  background-size: cover;
+}
+
+.document-page.has-background {
+  position: relative;
+  z-index: 1;
+  padding: 28px clamp(18px, 5vw, 48px) 40px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+  background: rgba(250, 249, 246, 0.94);
+  box-shadow: 0 12px 40px rgba(20, 30, 24, 0.22);
+}
+
+.document-page.has-background .markdown-canvas {
+  background-color: transparent;
+}
+
+.background-dialog {
+  width: min(640px, 100%);
+}
+
+.background-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.background-dialog h3 {
+  margin: 4px 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.background-dialog section {
+  display: grid;
+  gap: 8px;
+}
+
+.background-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.background-item {
+  display: grid;
+  gap: 4px;
+}
+
+.background-option {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  color: #59645b;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.background-option img,
+.background-missing {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--color-surface);
+}
+
+.background-option span {
+  padding: 0 4px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.background-option:hover,
+.background-none:hover {
+  border-color: var(--color-border-strong);
+  color: var(--green);
+}
+
+.background-option[aria-pressed='true'],
+.background-none[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--color-selection);
+  color: var(--green);
+  font-weight: 600;
+}
+
+.background-none {
+  align-self: flex-start;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: #59645b;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.background-upload {
+  position: relative;
+  justify-self: start;
+}
+
+.background-upload:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.background-upload.busy {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.background-delete {
+  justify-self: start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #59645b;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.background-delete:hover {
+  background: #fbeeec;
+  color: #9a3b2e;
+}
+
+.background-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.background-hint a {
+  color: inherit;
+}
+
+@media (max-width: 768px) {
+  .document-backdrop {
+    left: 0;
+  }
+
+  /* On small screens the image runs under the header and the open navigation, so
+     lift them above it. */
+  .mobile-header,
+  .sidebar {
+    position: relative;
+    z-index: 2;
+  }
+
+  .document-page.has-background {
+    width: 100%;
+    margin: 12px auto;
+  }
+
+  .background-option,
+  .background-none,
+  .background-delete {
+    min-height: 44px;
+  }
+}
