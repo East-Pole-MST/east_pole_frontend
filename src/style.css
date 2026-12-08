@@ -8,10 +8,46 @@
   -moz-osx-font-smoothing: grayscale;
 
   --ink: #202822;
-  --muted: #778078;
-  --line: #e3e7e1;
+  --muted: #59645d;
+  --line: #ccd3cc;
   --green: #32664a;
-  --paper: #fffefa;
+  --paper: #faf9f6;
+
+  --color-background: var(--paper);
+  --color-surface: #f1f3ef;
+  --color-canvas: #ffffff;
+
+  /* typography */
+  --color-text: var(--ink);
+  --color-text-muted: var(--muted);
+  --color-text-inverse: #ffffff;
+
+  /* borders and dividers */
+  --color-border: var(--line);
+  --color-border-strong: #7b877e;
+
+  /* brand and accents */
+  --color-accent: var(--green);
+  --color-accent-hover: #274d38;
+  --color-on-accent: #ffffff;
+
+  /* interactive states*/
+  --color-hover: #e6ebe5;
+  --color-selection: #dfede3;
+  --color-selection-text: #244d34;
+  --color-focus: #36764e;
+
+  /* disabled controls */
+  --color-disabled: #dde2dc;
+  --color-disabled-text: #69736b;
+
+  /* editor-specific colors */
+  --color-editor-background: var(--color-canvas);
+  --color-editor-text: var(--color-text);
+  --color-editor-caret: var(--color-accent);
+  --color-editor-code: var(--color-surface);
+  --color-editor-quote: var(--color-text-muted);
+  --color-editor-link: var(--color-accent);
 }
 
 * {
@@ -22,6 +58,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+
+  background-color: var(--color-background);
+  color: var(--color-text);
 }
 
 button,
@@ -73,8 +112,8 @@ textarea:focus-visible {
   /*aspect-ratio: 1;*/
   place-items: center;
   border-radius: 6px;
-  background-color: #334155;
-  color: white;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
   font-family: Georgia, serif;
   /*font-size: 17px;
   font-weight: 400;*/
@@ -364,8 +403,9 @@ textarea:focus-visible {
   min-width: 0;
   padding: 16px 12px;
   border-right: 1px solid #d1d5db;
-  background-color: #f5f6f8;
-  color: #334155;
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
 .sidebar-brand {
@@ -374,7 +414,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 10px;
   padding: 8px;
-  color: inherit;
+  color: var(--color-text);
   font-size: 18px;
   font-weight: 600;
   text-decoration: none;
@@ -399,6 +439,9 @@ textarea:focus-visible {
 
 .mobile-header {
   display:none;
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
 .documents-directory,
@@ -514,6 +557,10 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
+.settings-panel {
+  background-color: var(--color-surface);
+}
+
 .sidebar-settings:hover,
 .sidebar-settings.active {
   background: #edf2ed;
@@ -534,6 +581,9 @@ textarea:focus-visible {
 
 .markdown-canvas {
   min-height: 320px;
+  background-color: var(--color-editor-background);
+  color: var(--color-editor-text);
+  border-color: var(--color-border);
 }
 
 .markdown-canvas .tiptap {
@@ -547,6 +597,127 @@ textarea:focus-visible {
 
 .markdown-canvas .tiptap > :first-child {
   margin-top: 0;
+}
+
+/* Editor headings */
+.markdown-canvas h1,
+.markdown-canvas h2,
+.markdown-canvas h3,
+.markdown-canvas h4,
+.markdown-canvas h5,
+.markdown-canvas h6 {
+  color: var(--color-text);
+}
+
+.markdown-canvas ::selection {
+  background-color: var(--color-selection);
+  color: var(--color-selection-text);
+}
+
+/* Links */
+.markdown-canvas a {
+  color: var(--color-editor-link);
+  text-decoration: underline;
+}
+
+.markdown-canvas a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Blockquotes */
+.markdown-canvas blockquote {
+  color: var(--color-editor-quote);
+  border-inline-start: 3px solid var(--color-accent);
+}
+
+/* Inline code */
+.markdown-canvas code {
+  color: var(--color-text);
+  background-color: var(--color-editor-code);
+}
+
+/* Code blocks */
+.markdown-canvas pre {
+  background-color: var(--color-editor-code);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+/* Horizontal dividers */
+.markdown-canvas hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Editor keyboard focus */
+.markdown-canvas .tiptap:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Shared application controls */
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Primary button */
+.ui-button-primary {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ui-button-primary:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+}
+
+/* Secondary button */
+.ui-button-secondary {
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.ui-button-secondary:hover:not(:disabled) {
+  background-color: var(--color-hover);
+}
+
+/* Disabled button */
+.ui-button:disabled {
+  background-color: var(--color-disabled);
+  color: var(color-disabled-text);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+/* Input fields */
+.ui-input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.ui-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.ui-input:disabled {
+  background-color: var(--color-disabled);
+  color: var(--color-disabled-text);
 }
 
 .simple-page {
