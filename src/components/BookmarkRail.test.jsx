@@ -11,6 +11,13 @@ const BOOKMARKS = [
 ];
 
 describe('BookmarkRail', () => {
+  it('is titled Bookmarks, with a bookmark icon', () => {
+    render(<BookmarkRail bookmarks={BOOKMARKS} onJump={vi.fn()} onDelete={vi.fn()} />);
+    const heading = screen.getByRole('heading', { name: 'Bookmarks' });
+    expect(heading.querySelector('svg.bookmark-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('navigation', { name: 'Bookmarks' })).toBeTruthy();
+  });
+
   it('explains how to make the first bookmark', () => {
     render(<BookmarkRail bookmarks={[]} onJump={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByText(/No bookmarks yet/i)).toBeTruthy();

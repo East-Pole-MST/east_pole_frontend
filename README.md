@@ -64,7 +64,7 @@ Text in a picture can be brought into a document with **Read from image**: see [
 
 A bookmark is a named spot in a document, so a writer can come back to it without scrolling. (To keep a whole document close at hand, star it instead: see **Starred** above.)
 
-- **Making one:** click in the text where you want to return to, then choose **Bookmark** at the top of the page and give it a name of up to 20 characters. It appears in the column on the left, and a blue dot appears in the page margin beside that line.
+- **Making one:** click in the text where you want to return to, then choose **Bookmark** at the top of the page and give it a name of up to 20 characters. It appears in the **Bookmarks** column on the left, marked with a bookmark icon, and a blue dot appears in the page margin beside that line.
 - **The dots:** each dot sits at the right-hand edge of the page, level with its line, and is re-measured after every edit so it moves with the text as it reflows. Clicking a dot jumps to that bookmark, just like clicking its name in the column.
 - **Jumping:** click a name in the column. The page scrolls to the bookmark and the cursor moves there, so typing can carry on from that point.
 - **Removing:** the **×** beside a name deletes that bookmark. The text itself is never changed.
