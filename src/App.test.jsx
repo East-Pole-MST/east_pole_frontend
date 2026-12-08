@@ -39,7 +39,7 @@ const fakeAuth = vi.hoisted(() => {
 // database function, supporting the query chains that src/services/ uses.
 // Row-Level Security isn't modelled: every row belongs to the signed-in test user.
 const fakeDb = vi.hoisted(() => {
-  let tables = { documents: [], folders: [] };
+  let tables = { documents: [], folders: [], bookmarks: [] };
   let nextId = 1;
   const failures = {};
 
@@ -70,7 +70,7 @@ const fakeDb = vi.hoisted(() => {
     }
 
     // Like PostgREST, return only the columns asked for. A column the seed rows leave
-    // out (such as bookmarked_at) still exists in the database, so it comes back as null.
+    // out (such as starred_at) still exists in the database, so it comes back as null.
     const columns = query.columns === '*' ? null : query.columns.split(',').map((column) => column.trim());
     result = result.map((row) =>
       columns ? Object.fromEntries(columns.map((column) => [column, row[column] ?? null])) : { ...row },
@@ -106,6 +106,7 @@ const fakeDb = vi.hoisted(() => {
       tables = {
         documents: seed.documents.map((row) => ({ ...row })),
         folders: seed.folders.map((row) => ({ ...row })),
+        bookmarks: (seed.bookmarks ?? []).map((row) => ({ ...row })),
       };
       nextId = 1;
       Object.keys(failures).forEach((op) => delete failures[op]);
@@ -341,6 +342,30 @@ describe('document workspace', () => {
     expect(screen.getByText('Prepare the raised beds')).toBeTruthy();
     expect(screen.getByText('Saved')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Document directory' })).toBeTruthy();
+  });
+
+  it('does not save a document just because it was opened', async () => {
+    // Garden plan ends in a list, after which the editor adds an empty paragraph of its
+    // own. Loading the bookmarks redraws the editor, and that must not count as an edit.
+    fakeDb.rows('bookmarks').push({
+      id: 'bookmark-1',
+      document_id: GARDEN.id,
+      owner_id: USER_ID,
+      anchor_offset: 7,
+      anchor_text: 'Prepare',
+      anchor_prefix: '',
+      label: 'Beds',
+      created_at: '2026-01-01T00:00:00Z',
+    });
+    renderApp();
+    await openDocument('Garden plan');
+
+    expect(await screen.findByRole('button', { name: 'Beds' })).toBeTruthy();
+    // Longer than the autosave delay.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(fakeDb.row('documents', GARDEN.id).content).toBe(GARDEN.content);
   });
 
   it('saves title changes to the database and updates the directory right away', async () => {
@@ -587,34 +612,34 @@ describe('folders', () => {
   });
 });
 
-describe('bookmarks', () => {
+describe('starred documents', () => {
   beforeEach(() => {
     fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  // The "Bookmarks" group at the top of the directory, with its shortcuts.
-  function bookmarksGroup() {
-    return within(directory().getByRole('button', { name: 'Bookmarks' }).closest('li'));
+  // The "Starred" group at the top of the directory, with its shortcuts.
+  function starredGroup() {
+    return within(directory().getByRole('button', { name: 'Starred' }).closest('li'));
   }
 
   function shortcutNames() {
-    return bookmarksGroup()
+    return starredGroup()
       .queryAllByRole('link')
       .map((link) => link.textContent);
   }
 
-  it('shows an empty Bookmarks group until a document is bookmarked', async () => {
+  it('shows an empty Starred group until a document is starred', async () => {
     renderApp();
     await screen.findByRole('link', { name: 'Garden plan' });
 
-    expect(bookmarksGroup().getByText('Star a document to keep a shortcut to it here.')).toBeTruthy();
+    expect(starredGroup().getByText('Star a document to keep a shortcut to it here.')).toBeTruthy();
     expect(shortcutNames()).toEqual([]);
   });
 
-  it('bookmarks a document from the sidebar without moving it out of its folder', async () => {
+  it('stars a document from the sidebar without moving it out of its folder', async () => {
     renderApp();
     await screen.findByRole('link', { name: 'Morning pages' });
-    const star = directory().getByRole('button', { name: 'Bookmark Morning pages' });
+    const star = directory().getByRole('button', { name: 'Star Morning pages' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(star);
@@ -622,27 +647,27 @@ describe('bookmarks', () => {
     expect(shortcutNames()).toEqual(['Morning pages']);
     expect(folderItem('Writing').getByRole('link', { name: 'Morning pages' })).toBeTruthy();
     expect(star.getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(fakeDb.row('documents', MORNING.id).bookmarked_at).toEqual(expect.any(String)));
+    await waitFor(() => expect(fakeDb.row('documents', MORNING.id).starred_at).toEqual(expect.any(String)));
     expect(fakeDb.row('documents', MORNING.id).folder_id).toBe(WRITING.id);
   });
 
-  it('bookmarks and unbookmarks the open document from the button at the top right', async () => {
+  it('stars and unstars the open document from the button at the top right', async () => {
     renderApp();
     await openDocument('Garden plan');
-    const button = screen.getByRole('button', { name: 'Bookmark' });
+    const button = screen.getByRole('button', { name: 'Star' });
     expect(button.getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(button);
 
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(shortcutNames()).toEqual(['Garden plan']);
-    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).bookmarked_at).toEqual(expect.any(String)));
+    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).starred_at).toEqual(expect.any(String)));
 
     fireEvent.click(button);
 
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(shortcutNames()).toEqual([]);
-    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).bookmarked_at).toBeNull());
+    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).starred_at).toBeNull());
     expect(directory().getByRole('link', { name: 'Garden plan' })).toBeTruthy();
   });
 
@@ -650,62 +675,62 @@ describe('bookmarks', () => {
     renderApp();
     await openDocument('Garden plan');
 
-    fireEvent.click(directory().getByRole('button', { name: 'Bookmark Garden plan' }));
+    fireEvent.click(directory().getByRole('button', { name: 'Star Garden plan' }));
 
-    expect(screen.getByRole('button', { name: 'Bookmark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Star' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('lists shortcuts in the order they were bookmarked and opens the document from one', async () => {
-    fakeDb.row('documents', GARDEN.id).bookmarked_at = '2026-12-05T09:00:00.000Z';
-    fakeDb.row('documents', MORNING.id).bookmarked_at = '2026-12-04T09:00:00.000Z';
+  it('lists shortcuts in the order they were starred and opens the document from one', async () => {
+    fakeDb.row('documents', GARDEN.id).starred_at = '2026-12-05T09:00:00.000Z';
+    fakeDb.row('documents', MORNING.id).starred_at = '2026-12-04T09:00:00.000Z';
     renderApp();
     await screen.findByRole('link', { name: 'Welcome to East Pole' });
 
     expect(shortcutNames()).toEqual(['Morning pages', 'Garden plan']);
 
-    fireEvent.click(bookmarksGroup().getByRole('link', { name: 'Garden plan' }));
+    fireEvent.click(starredGroup().getByRole('link', { name: 'Garden plan' }));
 
     expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
-    expect(screen.getByRole('button', { name: 'Bookmark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Star' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('removes a bookmark from its shortcut and keeps the document', async () => {
-    fakeDb.row('documents', GARDEN.id).bookmarked_at = '2026-12-05T09:00:00.000Z';
+  it('unstars a document from its shortcut and keeps the document', async () => {
+    fakeDb.row('documents', GARDEN.id).starred_at = '2026-12-05T09:00:00.000Z';
     renderApp();
     await screen.findByRole('link', { name: 'Welcome to East Pole' });
 
-    fireEvent.click(bookmarksGroup().getByRole('button', { name: 'Bookmark Garden plan' }));
+    fireEvent.click(starredGroup().getByRole('button', { name: 'Star Garden plan' }));
 
     expect(shortcutNames()).toEqual([]);
     expect(directory().getByRole('link', { name: 'Garden plan' })).toBeTruthy();
-    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).bookmarked_at).toBeNull());
+    await waitFor(() => expect(fakeDb.row('documents', GARDEN.id).starred_at).toBeNull());
     expect(fakeDb.row('documents', GARDEN.id)).toBeTruthy();
   });
 
-  it('puts the star back and says so when saving a bookmark fails', async () => {
+  it('puts the star back and says so when saving a star fails', async () => {
     fakeDb.failNext('update');
     renderApp();
     await screen.findByRole('link', { name: 'Garden plan' });
 
-    fireEvent.click(directory().getByRole('button', { name: 'Bookmark Garden plan' }));
+    fireEvent.click(directory().getByRole('button', { name: 'Star Garden plan' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't update the bookmark.");
-    expect(directory().getByRole('button', { name: 'Bookmark Garden plan' }).getAttribute('aria-pressed')).toBe(
+    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't update the star.");
+    expect(directory().getByRole('button', { name: 'Star Garden plan' }).getAttribute('aria-pressed')).toBe(
       'false',
     );
     expect(shortcutNames()).toEqual([]);
-    expect(fakeDb.row('documents', GARDEN.id).bookmarked_at ?? null).toBeNull();
+    expect(fakeDb.row('documents', GARDEN.id).starred_at ?? null).toBeNull();
   });
 
-  it('says so on the document page when saving a bookmark fails', async () => {
+  it('says so on the document page when saving a star fails', async () => {
     renderApp();
     await openDocument('Garden plan');
     fakeDb.failNext('update');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bookmark' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Star' }));
 
-    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't update the bookmark.");
-    expect(screen.getByRole('button', { name: 'Bookmark' }).getAttribute('aria-pressed')).toBe('false');
+    expect((await screen.findByRole('alert')).textContent).toMatch("Couldn't update the star.");
+    expect(screen.getByRole('button', { name: 'Star' }).getAttribute('aria-pressed')).toBe('false');
   });
 });
 

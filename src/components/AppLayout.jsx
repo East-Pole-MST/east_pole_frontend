@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { useDocuments } from '../documents/DocumentsProvider.jsx';
 import { buildTree } from '../documents/tree.js';
@@ -7,12 +7,15 @@ import DirectoryTree from './directoryTree.jsx';
 
 export default function AppLayout() {
   const { user, signOut } = useAuth();
-  const { documents, folders, status, reload, createDocument, createFolder, setBookmarked } = useDocuments();
+  const { documents, folders, status, reload, createDocument, createFolder, setStarred } = useDocuments();
   const navigate = useNavigate();
+  const location = useLocation();
+  // On a document page the shell stops scrolling; only the document body does.
+  const isDocumentPage = /^\/documents\/[^/]+$/.test(location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [creating, setCreating] = useState(null); // 'document' | 'folder' | null
   const [createFailed, setCreateFailed] = useState(null);
-  const [bookmarkFailed, setBookmarkFailed] = useState(false);
+  const [starFailed, setStarFailed] = useState(false);
   const toggleRef = useRef(null);
   const contentRef = useRef(null);
 
@@ -53,12 +56,12 @@ export default function AppLayout() {
     }
   }
 
-  async function handleToggleBookmark(node) {
-    setBookmarkFailed(false);
+  async function handleToggleStar(node) {
+    setStarFailed(false);
     try {
-      await setBookmarked(node.id, !node.bookmarked);
+      await setStarred(node.id, !node.starred);
     } catch {
-      setBookmarkFailed(true);
+      setStarFailed(true);
     }
   }
 
@@ -94,11 +97,11 @@ export default function AppLayout() {
           <DirectoryTree
             treeData={documentTree}
             onNavigate={closeSidebar}
-            onToggleBookmark={handleToggleBookmark}
+            onToggleStar={handleToggleStar}
           />
-          {bookmarkFailed && (
+          {starFailed && (
             <p className="sidebar-message" role="alert">
-              Couldn&apos;t update the bookmark. Try again.
+              Couldn&apos;t update the star. Try again.
             </p>
           )}
           {status === 'loading' && (
@@ -155,7 +158,7 @@ export default function AppLayout() {
       </aside>
 
       {/* Current page content */}
-      <main ref={contentRef} className="route-content" tabIndex={-1}>
+      <main ref={contentRef} className={isDocumentPage ? "route-content route-content-document" : "route-content"} tabIndex={-1}>
         <Outlet />
       </main>
     </div>
