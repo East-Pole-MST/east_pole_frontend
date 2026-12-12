@@ -1,6 +1,5 @@
 import { useId } from 'react';
 
-// A ribbon bookmark, drawn in the same blue as the dots in the page margin.
 function BookmarkIcon() {
   return (
     <svg className="bookmark-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
@@ -12,9 +11,6 @@ function BookmarkIcon() {
   );
 }
 
-// The column of bookmark buttons beside the page. It is locked in place: only the
-// document body scrolls. The boxes are filled on purpose, so their labels stay
-// readable whatever the page backdrop becomes.
 export default function BookmarkRail({ bookmarks, onJump, onDelete, unavailable = false }) {
   const headingId = useId();
 

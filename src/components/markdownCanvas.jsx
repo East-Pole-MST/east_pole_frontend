@@ -7,10 +7,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { anchorAt, positionForAnchor } from './bookmarkAnchors.js';
 import { BookmarkDecorations } from './bookmarkDecorations.js';
 
-// Images in the Markdown (![alt](src)). Their `src` is kept as written, so a private
-// upload stays "upload:<path>" in the saved Markdown. To show one, the node asks
-// resolveSrc(src) for an address it can load (a signed URL), and marks the image as
-// missing if there is none.
+// src stays "upload:<path>" in the Markdown; resolveSrc gives a loadable URL.
 const DocumentImage = Image.extend({
   addOptions() {
     return { ...this.parent?.(), resolveSrc: async (src) => src };
@@ -60,9 +57,6 @@ const DocumentImage = Image.extend({
 
 const imageFiles = (fileList) => Array.from(fileList ?? []).filter((file) => file.type.startsWith('image/'));
 
-// Two measured lists are the same when they mark the same anchors in the same
-// places. Measuring runs after every edit and resize, so this stops a re-render when
-// nothing actually moved.
 function sameAnchors(current, next) {
   if (current.length !== next.length) return false;
   return current.every((item, index) => {
@@ -71,28 +65,11 @@ function sameAnchors(current, next) {
   });
 }
 
-// `content` is only the starting Markdown. After that the editor owns the text and
-// reports each change to `onChange(markdown)`.
-//
-// A ref exposes:
-//   insertMarkdown(markdown, { replace })  for importing recognized text. It parses the
-//     Markdown into editor nodes (never raw HTML) and goes through the normal editor
-//     transaction, so undo works and the change is reported through `onChange`.
-//   insertImage({ src, alt })  puts an image where the cursor is, or at the end if the
-//     writer hasn't clicked into the text yet.
-//   getAnchorAtCursor() and jumpTo(bookmark)  for bookmarks (see below).
-//
-// `resolveImageSrc(src)` turns an image's src into an address to load (see above).
-// `onImageFiles(files)` receives images pasted or dropped into the text; the cursor is
-// already where they should go.
-//
-// `bookmarks` are drawn as dots in the page's right-hand margin. Each dot is measured
-// from its anchor after every edit, so it stays beside its line as the text reflows.
 const MarkdownCanvas = forwardRef(function MarkdownCanvas(
   { content = '', editable = true, onChange, onImageFiles, resolveImageSrc, bookmarks = [] },
   ref,
 ) {
-  // The editor is created once, so read the latest callbacks through refs.
+  // Created once, so read the latest callbacks through refs.
   const onChangeRef = useRef(onChange);
   const onImageFilesRef = useRef(onImageFiles);
   const resolveRef = useRef(resolveImageSrc);
@@ -103,21 +80,14 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     resolveRef.current = resolveImageSrc;
   }, [onChange, onImageFiles, resolveImageSrc]);
 
-  // The decoration plugin reads the latest bookmarks through a ref.
   const bookmarksRef = useRef(bookmarks);
   useEffect(() => {
     bookmarksRef.current = bookmarks;
   }, [bookmarks]);
 
-  // Redraw the markers when bookmarks are added or removed. The transaction is
-  // meta-only and kept out of the undo history. It is also marked preventUpdate: the
-  // editor may still append to it (the trailing empty paragraph after a list, for
-  // example), and that must not reach onChange, or merely opening a document would
-  // count as an edit and autosave it.
+  // preventUpdate: the editor may append to this transaction, and opening a document must not count as an edit.
   const lastBookmarksRef = useRef(bookmarks);
 
-  // The page box, plus the dots drawn in its right-hand margin: one per bookmark,
-  // with `top` measured from the top of the page box so they stay beside their text.
   const pageRef = useRef(null);
   const [anchors, setAnchors] = useState([]);
 
@@ -179,16 +149,12 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     );
   }, [editor, bookmarks]);
 
-  // Finds where each bookmark's anchor sits on the rendered page.
   const measureAnchors = useCallback(() => {
     const page = pageRef.current;
     if (!editor || !page) return;
 
     const pageTop = page.getBoundingClientRect().top;
 
-    // The vertical middle of the line an anchor is on. The caret rect is the exact
-    // answer; the widget's own box (or its top) is the fallback for engines that
-    // cannot measure a position, such as jsdom.
     const middleOf = (bookmark, position) => {
       try {
         const coords = editor.view.coordsAtPos(position);
@@ -197,7 +163,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
           return height > 0 ? coords.top + height / 2 : coords.top;
         }
       } catch {
-        // Measuring the position is not possible here; use the element instead.
       }
 
       const marker = editor.view.dom.querySelector(`[data-bookmark-id="${bookmark.id}"]`);
@@ -210,13 +175,12 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
 
     for (const bookmark of bookmarksRef.current) {
       const position = positionForAnchor(editor.state.doc, bookmark);
-      // The text this bookmark pointed at is gone, so there is nothing to mark.
       if (position === null) continue;
 
       const middle = middleOf(bookmark, position);
       if (middle === null) continue;
 
-      // Half-pixel steps: sub-pixel layout jitter should not cause a re-render.
+      // Half-pixel steps: sub-pixel jitter shouldn't re-render.
       const top = Math.round((middle - pageTop) * 2) / 2;
       next.push({ id: bookmark.id, label: bookmark.label ?? '', top });
     }
@@ -224,9 +188,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     setAnchors((current) => (sameAnchors(current, next) ? current : next));
   }, [editor]);
 
-  // Keep the dots beside their text: once the editor has drawn, after every edit,
-  // when the window changes width, once webfonts have settled, and when images in the
-  // text finish loading (the ResizeObserver sees the text grow).
   useEffect(() => {
     if (!editor) return;
     let cancelled = false;
@@ -237,7 +198,7 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     const timer = setTimeout(run, 0);
     editor.on('update', run);
     window.addEventListener('resize', run);
-    // jsdom has no ResizeObserver, so it is optional.
+    // jsdom has no ResizeObserver.
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(run) : null;
     observer?.observe(editor.view.dom);
     document.fonts?.ready?.then(run, () => {});
@@ -251,7 +212,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     };
   }, [editor, measureAnchors, bookmarks]);
 
-  /** Scrolls to a bookmark and puts the cursor there. False when its text is gone. */
   const jumpToBookmark = useCallback(
     (bookmark) => {
       if (!editor || !bookmark) return false;
@@ -259,8 +219,7 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
       if (position === null) return false;
 
       const marker = editor.view.dom.querySelector(`[data-bookmark-id="${bookmark.id}"]`);
-      // jsdom and some embedded webviews have no scrollIntoView on elements, so call
-      // it only when it exists. An optional call keeps `this` bound to the element.
+      // scrollIntoView is missing in jsdom and some webviews; the optional call keeps `this` bound.
       marker?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
       editor.commands.setTextSelection(position);
       placedCursorRef.current = true;
@@ -272,7 +231,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
   useImperativeHandle(
     ref,
     () => ({
-      /** The name-able anchor at the cursor, or null when the editor is not ready. */
       getAnchorAtCursor() {
         if (!editor) return null;
         return anchorAt(editor.state.doc, editor.state.selection.from);
@@ -286,7 +244,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
         if (replace) {
           return chain.setContent(markdown, { contentType: 'markdown' }).run();
         }
-        // Append after the existing content; nothing already written is touched.
         return chain
           .insertContentAt(editor.state.doc.content.size, markdown, { contentType: 'markdown' })
           .run();
@@ -312,7 +269,6 @@ const MarkdownCanvas = forwardRef(function MarkdownCanvas(
     <div className="markdown-canvas" ref={pageRef}>
       <EditorContent editor={editor} />
 
-      {/* The indicators: one dot per bookmark, in the page's right-hand margin. */}
       {anchors.length > 0 && (
         <div className="bookmark-gutter">
           {anchors.map((anchor) => (

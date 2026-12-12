@@ -1,10 +1,6 @@
 import { supabase } from '../utils/supabase.js';
 
-// Client for the `ocr` Supabase Edge Function (east_pole_backend, tickets #5 and #6).
-// The function authenticates the signed-in user's session token, which supabase-js
-// attaches automatically. The OCR provider key lives only on the server.
-
-// Mirror of the backend limits (OCR_MAX_BYTES). The server enforces them again.
+// Mirrors the backend's OCR_MAX_BYTES; the server enforces it again.
 export const OCR_MAX_BYTES = 1_000_000;
 export const OCR_ACCEPTED_TYPES = ['image/png', 'image/jpeg'];
 
@@ -30,7 +26,6 @@ const ERROR_MESSAGES = {
 };
 const FALLBACK_MESSAGE = 'Something went wrong while reading the image. Try again.';
 
-/** Returns an error message if the file can't be imported, otherwise null. */
 export function validateImageFile(file) {
   if (!file) return 'Choose an image first.';
   if (!OCR_ACCEPTED_TYPES.includes(file.type)) return ERROR_MESSAGES.unsupported_image_type;
@@ -41,14 +36,13 @@ export function validateImageFile(file) {
 
 async function toOcrError(error) {
   let code = 'unknown';
-  // supabase-js puts the failed Response on error.context for non-2xx replies.
+  // supabase-js puts the failed Response on error.context.
   const response = error?.context;
   if (response && typeof response.json === 'function') {
     try {
       const body = await response.json();
       code = body?.error?.code ?? code;
     } catch {
-      // Unreadable body: fall back to the generic message below.
     }
   } else if (error?.name === 'FunctionsFetchError') {
     code = 'network_error';
@@ -59,10 +53,6 @@ async function toOcrError(error) {
   return new OcrError(code, message);
 }
 
-/**
- * Sends one image to the OCR function.
- * Resolves to { markdown, text, empty, warnings, uncertain } or throws OcrError.
- */
 export async function recognizeImage(file, { language = 'eng' } = {}) {
   const invalid = validateImageFile(file);
   if (invalid) throw new OcrError('invalid_file', invalid);

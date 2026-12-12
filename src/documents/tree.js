@@ -1,12 +1,6 @@
-// Arranges the flat folder and document lists from the database into the tree
-// the sidebar shows. A "Starred" group comes first, with shortcuts to the
-// starred documents in the order they were starred. Then, within each
-// folder, subfolders come first, then documents, each in the order they were created.
-
 export const ROOT_NAME = 'My documents';
 export const STARRED_NAME = 'Starred';
 
-/** What to show for a document or folder whose name is empty. */
 export function displayTitle(title) {
   return title?.trim() || 'Untitled';
 }
@@ -14,7 +8,7 @@ export function displayTitle(title) {
 export function buildTree(folders, documents) {
   const root = { id: 'my-documents', name: ROOT_NAME, type: 'folder', children: [] };
 
-  // Shortcuts only: a starred document also stays in its own folder below.
+  // Shortcuts only: the document also stays in its own folder.
   const starred = {
     id: 'starred',
     name: STARRED_NAME,
@@ -56,7 +50,6 @@ export function buildTree(folders, documents) {
   return root;
 }
 
-/** "Writing / Drafts" for a folder inside "Writing". */
 export function folderPath(folders, folderId) {
   const byId = new Map(folders.map((folder) => [folder.id, folder]));
   const names = [];
@@ -72,7 +65,6 @@ export function folderPath(folders, folderId) {
   return names.join(' / ');
 }
 
-/** A folder and every folder inside it, at any depth. */
 export function folderAndDescendantIds(folders, folderId) {
   const ids = new Set([folderId]);
   let added = true;
@@ -90,11 +82,6 @@ export function folderAndDescendantIds(folders, folderId) {
   return ids;
 }
 
-/**
- * Choices for a "move to" menu: the top level (value '') and every folder by
- * path, sorted by path. Pass excludeId to leave out a folder and its subfolders,
- * which a folder can't be moved into.
- */
 export function folderOptions(folders, excludeId = null) {
   const excluded = excludeId ? folderAndDescendantIds(folders, excludeId) : new Set();
 

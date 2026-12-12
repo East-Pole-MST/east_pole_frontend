@@ -1,15 +1,11 @@
 import { supabase } from '../utils/supabase.js';
 
-// Reads and writes rows in the `documents` table (defined in east_pole_backend's
-// migrations). Row-Level Security limits every query to the signed-in user's own
-// documents, so these functions never filter by owner themselves.
-//
-// Each function returns plain data or throws the Supabase error.
+// RLS limits every query to the user's own rows.
 
 const SUMMARY_COLUMNS = 'id, title, folder_id, starred_at, created_at';
 const DOCUMENT_COLUMNS = 'id, title, content, folder_id, starred_at, background_image, created_at';
 
-// Postgres: a value that isn't a valid UUID, such as an old link like /documents/garden-plan
+// Invalid UUID, e.g. an old /documents/garden-plan link.
 const INVALID_TEXT_REPRESENTATION = '22P02';
 
 export class DocumentNotFoundError extends Error {
@@ -19,7 +15,6 @@ export class DocumentNotFoundError extends Error {
   }
 }
 
-/** Titles of all the user's documents, oldest first, for the sidebar. */
 export async function listDocuments() {
   const { data, error } = await supabase
     .from('documents')
@@ -30,7 +25,6 @@ export async function listDocuments() {
   return data;
 }
 
-/** One document with its content, or null if it doesn't exist (or isn't the user's). */
 export async function getDocument(id) {
   const { data, error } = await supabase
     .from('documents')
@@ -54,7 +48,6 @@ export async function createDocument(ownerId, { title = 'Untitled', content = ''
   return data;
 }
 
-/** Saves any of { title, content, folder_id, starred_at, background_image }. Throws DocumentNotFoundError if the row is gone. */
 export async function updateDocument(id, changes) {
   const { data, error } = await supabase
     .from('documents')
@@ -63,7 +56,7 @@ export async function updateDocument(id, changes) {
     .select('id');
 
   if (error) throw error;
-  // An update that matches no row isn't an error in PostgREST; it just changes nothing.
+  // PostgREST: an update matching no row isn't an error.
   if (data.length === 0) throw new DocumentNotFoundError(id);
 }
 
@@ -72,7 +65,6 @@ export async function deleteDocument(id) {
   if (error) throw error;
 }
 
-/** Takes a background off every document that uses it, for example after its image is deleted. */
 export async function clearBackground(value) {
   const { error } = await supabase.from('documents').update({ background_image: null }).eq('background_image', value);
   if (error) throw error;

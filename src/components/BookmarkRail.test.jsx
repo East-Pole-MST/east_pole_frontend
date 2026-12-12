@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BookmarkRail from './BookmarkRail.jsx';
 
-// This project keeps DOM cleanup explicit, so each test starts with an empty body.
 afterEach(cleanup);
 
 const BOOKMARKS = [

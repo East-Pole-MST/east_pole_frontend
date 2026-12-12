@@ -1,22 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { recognizeImage, validateImageFile } from '../services/ocr.js';
 
-// "Read from image": choose an image -> recognize text (OCR) -> review the Markdown -> insert.
-// It inserts the text only, never the image itself; "Insert image" does that.
-// Nothing reaches the document until the user confirms, and cancelling or any error
-// leaves the document untouched. One image at a time.
-//
-// Props:
-//   onInsert(markdown, { replace })  called only after the user confirms
-//   onClose()                        called on cancel or after inserting
-//   hasContent                       whether the document already has text (enables "Replace")
-//   recognize                        injectable for tests; defaults to the OCR service
+// Inserts text only, and only after the user confirms.
 export default function ImportImageDialog({ onInsert, onClose, hasContent = false, recognize = recognizeImage }) {
   const titleId = useId();
   const previewUrlRef = useRef(null);
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
-  const [status, setStatus] = useState('idle'); // idle | processing | review | empty | error
+  const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
   const [markdown, setMarkdown] = useState('');
   const [uncertain, setUncertain] = useState([]);
@@ -25,7 +16,6 @@ export default function ImportImageDialog({ onInsert, onClose, hasContent = fals
     previewUrlRef.current = previewUrl;
   }, [previewUrl]);
 
-  // Free the preview URL when the dialog goes away.
   useEffect(
     () => () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -63,7 +53,7 @@ export default function ImportImageDialog({ onInsert, onClose, hasContent = fals
   }
 
   async function handleRecognize() {
-    if (!file || status === 'processing') return; // no duplicate submissions
+    if (!file || status === 'processing') return;
     setStatus('processing');
     setMessage('');
     try {

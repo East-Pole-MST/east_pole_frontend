@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 
-// Asks for a bookmark name before the bookmark is created. The limit is enforced
-// here as well as in the database, because the name is shown in a narrow rail.
+// Also enforced in the database; the rail is narrow.
 export const BOOKMARK_LABEL_MAX_LENGTH = 20;
 
 export default function BookmarkNameDialog({ initialValue = '', onConfirm, onCancel }) {

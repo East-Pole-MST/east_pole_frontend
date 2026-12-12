@@ -46,9 +46,7 @@ export default function LoginPage() {
         return;
       }
 
-      // This project requires email confirmation, so sign-up returns no session.
-      // A successful sign-in needs no handling here: the new session re-renders
-      // this page, and the redirect above takes over.
+      // Email confirmation is on, so sign-up returns no session.
       if (isSignUp && !data.session) {
         setNotice(`We sent a confirmation link to ${address}. Open it to finish creating your account, then sign in.`);
         setPassword('');
