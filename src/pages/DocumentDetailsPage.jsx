@@ -25,7 +25,7 @@ import {
 
 export default function DocumentDetailsPage() {
   const { documentId } = useParams();
-  const [state, setState] = useState({ status: 'loading' }); // loading | ready | missing | error
+  const [state, setState] = useState({ status: 'loading' });
   const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
@@ -76,8 +76,6 @@ export default function DocumentDetailsPage() {
   return <DocumentEditor key={state.document.id} document={state.document} />;
 }
 
-// The address of the image to show behind the document, or null. Example photos ship
-// with the app; the user's own images need a signed URL from Supabase Storage.
 function useBackgroundUrl(value) {
   const parsed = parseBackground(value);
   const path = parsed?.kind === 'upload' ? parsed.path : null;
@@ -123,7 +121,7 @@ function DocumentEditor({ document }) {
   const backgroundUrl = useBackgroundUrl(background);
   const [starFailed, setStarFailed] = useState(false);
   const [hasContent, setHasContent] = useState(document.content.trim() !== '');
-  const [bookmarkDraft, setBookmarkDraft] = useState(null); // { anchor, initialValue }
+  const [bookmarkDraft, setBookmarkDraft] = useState(null);
   const [bookmarkError, setBookmarkError] = useState(null);
   const canvasRef = useRef(null);
 
@@ -132,13 +130,10 @@ function DocumentEditor({ document }) {
     queue({ content });
   }
 
-  // Runs only after the user confirmed in the import dialog. The editor reports the
-  // change through onChange, so the normal autosave path persists it.
   function handleImportInsert(markdown, { replace }) {
     canvasRef.current?.insertMarkdown(markdown, { replace });
   }
 
-  // The sidebar list is the source of truth, so a star added there shows here too.
   const listed = documents.find((doc) => doc.id === document.id);
   const starred = Boolean(listed ? listed.starred_at : document.starred_at);
 
@@ -151,8 +146,6 @@ function DocumentEditor({ document }) {
     }
   }
 
-  // Images go into the text where the cursor is. Each is uploaded to the user's own
-  // storage first; the editor then reports the new Markdown, which autosave saves.
   async function insertImages(files) {
     const images = Array.from(files);
     const invalid = images.map(validateImage).find(Boolean);
@@ -181,13 +174,12 @@ function DocumentEditor({ document }) {
     if (files.length > 0) insertImages(files);
   }
 
-  // Saved like any other change, so it shows "Saved" and can be retried.
   function chooseBackground(value) {
     setBackground(value);
     queue({ background_image: value });
   }
 
-  // The image is gone from storage: no document should keep pointing at it.
+  // The image is gone from storage: no document should point at it.
   async function handleImageDeleted(value) {
     if (background === value) chooseBackground(null);
     await clearBackground(value);
@@ -222,7 +214,6 @@ function DocumentEditor({ document }) {
     }
   }
 
-  // Asks for a name first; the bookmark is only written once it is confirmed.
   function handleStartBookmark() {
     const anchor = canvasRef.current?.getAnchorAtCursor();
     if (!anchor) return;
@@ -258,7 +249,7 @@ function DocumentEditor({ document }) {
 
   return (
     <>
-      {/* Outside the document's section, so the section (the paper) sits above it. */}
+      {/* Outside the section, so the paper sits above it. */}
       {backgroundUrl && (
         <div className="document-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${backgroundUrl}")` }} />
       )}
@@ -399,8 +390,7 @@ function DocumentEditor({ document }) {
   );
 }
 
-// The bookmarks table arrives with a migration. Until it is deployed, every request
-// fails with PostgREST's "table not found" code, which is not a connection problem.
+// Until the bookmarks migration is deployed, PostgREST returns "table not found".
 function describeBookmarkError(error) {
   const code = error?.code;
   const message = error?.message ?? '';

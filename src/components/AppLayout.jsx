@@ -10,10 +10,9 @@ export default function AppLayout() {
   const { documents, folders, status, reload, createDocument, createFolder, setStarred } = useDocuments();
   const navigate = useNavigate();
   const location = useLocation();
-  // On a document page the shell stops scrolling; only the document body does.
   const isDocumentPage = /^\/documents\/[^/]+$/.test(location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [creating, setCreating] = useState(null); // 'document' | 'folder' | null
+  const [creating, setCreating] = useState(null);
   const [createFailed, setCreateFailed] = useState(null);
   const [starFailed, setStarFailed] = useState(false);
   const toggleRef = useRef(null);
@@ -35,7 +34,6 @@ export default function AppLayout() {
     }
   }
 
-  // New documents and folders from the sidebar go at the top level.
   async function handleCreate(kind) {
     setCreating(kind);
     setCreateFailed(null);
@@ -47,7 +45,6 @@ export default function AppLayout() {
         const folder = await createFolder();
         navigate(`/folders/${folder.id}`);
       }
-      // On small screens, show the new page; it puts the cursor in its title itself.
       setSidebarOpen(false);
     } catch {
       setCreateFailed(kind);
@@ -67,7 +64,6 @@ export default function AppLayout() {
 
   return (
     <div className="app-shell" onKeyDown={handleKeyDown}>
-      {/* Mobile navigation header */}
       <header className="mobile-header">
         <button
           ref={toggleRef}
@@ -84,7 +80,6 @@ export default function AppLayout() {
         <span className="mobile-brand">East Pole</span>
       </header>
 
-      {/* Shared navigation sidebar */}
       <aside id="main-sidebar" className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`} aria-label="Main sidebar">
         <Link className="sidebar-brand" to="/" aria-label="East Pole home" onClick={closeSidebar}>
           <span className="wordmark-mark" aria-hidden="true">
@@ -157,7 +152,6 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      {/* Current page content */}
       <main ref={contentRef} className={isDocumentPage ? "route-content route-content-document" : "route-content"} tabIndex={-1}>
         <Outlet />
       </main>

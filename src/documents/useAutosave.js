@@ -2,19 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const AUTOSAVE_DELAY_MS = 800;
 
-// Saves changes shortly after the writer stops typing, by calling
-// save(changes), which returns a promise. Used for documents and folders, e.g.
-// useAutosave((changes) => updateDocument(id, changes)).
-//
-// - queue({ title }) or queue({ content }) records a change and restarts the timer.
-// - Saves run one at a time; changes made during a save go in the next one.
-// - A failed save keeps its changes, so the next keystroke or retry() sends them.
-// - Leaving the page (unmount) saves whatever is still waiting.
-//
-// status: 'saved' | 'unsaved' | 'saving' | 'error'
 export function useAutosave(save, delay = AUTOSAVE_DELAY_MS) {
   const [status, setStatus] = useState('saved');
-  // Read the latest save function at save time, so callers needn't memoize it.
+  // Read at save time, so callers needn't memoize.
   const saveRef = useRef(save);
   useEffect(() => {
     saveRef.current = save;
@@ -37,7 +27,7 @@ export function useAutosave(save, delay = AUTOSAVE_DELAY_MS) {
         setStatus(Object.keys(pending.current).length === 0 ? 'saved' : 'unsaved');
       })
       .catch(() => {
-        // Newer edits made during the failed save win over the ones being retried.
+        // Newer edits made during the failed save win.
         pending.current = { ...changes, ...pending.current };
         setStatus('error');
       })
@@ -58,7 +48,6 @@ export function useAutosave(save, delay = AUTOSAVE_DELAY_MS) {
     [flush, delay],
   );
 
-  // Drops unsaved changes, for a document that is about to be deleted.
   const discard = useCallback(() => {
     clearTimeout(timer.current);
     pending.current = {};
@@ -67,7 +56,6 @@ export function useAutosave(save, delay = AUTOSAVE_DELAY_MS) {
 
   useEffect(() => () => void flush(), [flush]);
 
-  // Ask before closing the tab while changes are still unsaved.
   useEffect(() => {
     if (status === 'saved') return undefined;
 

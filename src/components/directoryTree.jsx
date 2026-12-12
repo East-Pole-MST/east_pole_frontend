@@ -3,9 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 
 const linkClass = ({ isActive }) => (isActive ? 'tree-link active' : 'tree-link');
 
-// The star on the right of a document row. Its name stays the same and aria-pressed
-// says whether the document is starred, so screen readers announce "Star
-// Garden plan, toggle button, pressed".
+// Fixed name plus aria-pressed, so screen readers announce the toggle state.
 function StarToggle({ node, onToggleStar }) {
   return (
     <button
@@ -24,7 +22,6 @@ function StarToggle({ node, onToggleStar }) {
 function TreeNode({ node, depth = 0, onNavigate, onToggleStar }) {
   const [expanded, setExpanded] = useState(depth < 2);
 
-  // Document node: the name opens it, the star stars it
   if (node.type === 'document') {
     return (
       <li className={node.shortcut ? 'directory-document directory-shortcut' : 'directory-document'}>
@@ -53,8 +50,6 @@ function TreeNode({ node, depth = 0, onNavigate, onToggleStar }) {
     </ul>
   );
 
-  // Starred: shortcuts to starred documents. It has no page of its own, so the
-  // whole row shows or hides the shortcuts.
   if (node.type === 'starred') {
     return (
       <li className="directory-folder directory-starred">
@@ -76,7 +71,6 @@ function TreeNode({ node, depth = 0, onNavigate, onToggleStar }) {
     );
   }
 
-  // Folder node: the arrow shows or hides its contents, the name opens the folder page
   return (
     <li className="directory-folder">
       <div className="tree-folder-row">
@@ -101,7 +95,6 @@ export default function DirectoryTree({ treeData, onNavigate, onToggleStar }) {
   const location = useLocation();
   if (!treeData) return null;
 
-  // The home page shows the same "My documents" overview as /documents.
   const atHome = location.pathname === '/';
 
   return (

@@ -3,8 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
-// A stand-in for supabase.auth, so the tests never call the real Supabase project
-// and run without a .env file (as in CI).
 const fakeAuth = vi.hoisted(() => {
   const listeners = new Set();
   let session = null;
@@ -16,7 +14,6 @@ const fakeAuth = vi.hoisted(() => {
     },
     onAuthStateChange: vi.fn((listener) => {
       listeners.add(listener);
-      // Like the real client, report the stored session asynchronously.
       Promise.resolve().then(() => listener('INITIAL_SESSION', session));
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
     }),
@@ -25,7 +22,6 @@ const fakeAuth = vi.hoisted(() => {
       emit('SIGNED_IN');
       return { data: { session, user: session.user }, error: null };
     }),
-    // Email confirmation is on, so sign-up returns a user but no session.
     signUp: vi.fn(async ({ email }) => ({ data: { session: null, user: { email } }, error: null })),
     signOut: vi.fn(async () => {
       session = null;
@@ -35,9 +31,6 @@ const fakeAuth = vi.hoisted(() => {
   };
 });
 
-// A stand-in for the `documents` and `folders` tables and the delete_folder
-// database function, supporting the query chains that src/services/ uses.
-// Row-Level Security isn't modelled: every row belongs to the signed-in test user.
 const fakeDb = vi.hoisted(() => {
   let tables = { documents: [], folders: [], bookmarks: [] };
   let nextId = 1;
@@ -69,8 +62,6 @@ const fakeDb = vi.hoisted(() => {
       result = tables[table].filter(matches).sort((a, b) => a.created_at.localeCompare(b.created_at));
     }
 
-    // Like PostgREST, return only the columns asked for. A column the seed rows leave
-    // out (such as starred_at) still exists in the database, so it comes back as null.
     const columns = query.columns === '*' ? null : query.columns.split(',').map((column) => column.trim());
     result = result.map((row) =>
       columns ? Object.fromEntries(columns.map((column) => [column, row[column] ?? null])) : { ...row },
@@ -84,7 +75,6 @@ const fakeDb = vi.hoisted(() => {
     return { data: result, error: null };
   }
 
-  // Same steps as the delete_folder function in east_pole_backend's migrations.
   function deleteFolder(id) {
     const failure = takeFailure('rpc');
     if (failure) return { data: null, error: failure };
@@ -113,7 +103,6 @@ const fakeDb = vi.hoisted(() => {
     },
     rows: (table = 'documents') => tables[table],
     row: (table, id) => tables[table].find((row) => row.id === id),
-    // Makes the next call of this kind fail: 'select', 'insert', 'update', 'delete' or 'rpc'.
     failNext(op) {
       failures[op] = { message: 'Network request failed' };
     },
@@ -142,9 +131,6 @@ const fakeDb = vi.hoisted(() => {
   };
 });
 
-// A stand-in for Supabase Storage's private "attachments" bucket: files are kept in
-// memory, and signed URLs look like https://storage.test/<path>?token=signed.
-// Storage policies aren't modelled: every file belongs to the signed-in test user.
 const fakeStorage = vi.hoisted(() => {
   let files = [];
   let nextId = 1;
@@ -205,7 +191,6 @@ const fakeStorage = vi.hoisted(() => {
       Object.keys(failures).forEach((op) => delete failures[op]);
     },
     files: () => files,
-    // Makes the next call of this kind fail: 'list', 'upload', 'sign' or 'remove'.
     failNext(op) {
       failures[op] = { message: 'Network request failed' };
     },
@@ -268,12 +253,10 @@ const MORNING = {
   created_at: '2026-12-03T09:00:00.000Z',
 };
 
-// Long enough for the autosave delay plus the save itself.
 const SAVE_TIMEOUT = { timeout: 3000 };
 
 beforeEach(() => {
-  // jsdom has no layout; ProseMirror asks for rectangles when it scrolls the cursor
-  // into view (for example after inserting an image).
+  // jsdom has no layout; ProseMirror needs rects to scroll the cursor into view.
   const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
   const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
   Range.prototype.getClientRects = emptyRects;
@@ -308,7 +291,6 @@ function directory() {
   return within(screen.getByRole('navigation', { name: 'Document directory' }));
 }
 
-// The sidebar list item for a folder, which holds everything inside it.
 function folderItem(name) {
   return within(directory().getByRole('link', { name }).closest('li'));
 }
@@ -345,8 +327,7 @@ describe('document workspace', () => {
   });
 
   it('does not save a document just because it was opened', async () => {
-    // Garden plan ends in a list, after which the editor adds an empty paragraph of its
-    // own. Loading the bookmarks redraws the editor, and that must not count as an edit.
+    // Loading bookmarks redraws the editor; that must not count as an edit.
     fakeDb.rows('bookmarks').push({
       id: 'bookmark-1',
       document_id: GARDEN.id,
@@ -361,7 +342,6 @@ describe('document workspace', () => {
     await openDocument('Garden plan');
 
     expect(await screen.findByRole('button', { name: 'Beds' })).toBeTruthy();
-    // Longer than the autosave delay.
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     expect(screen.getByText('Saved')).toBeTruthy();
@@ -463,12 +443,10 @@ describe('document workspace', () => {
     expect(sidebar.className).toContain('sidebar-open');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
 
-    // Choosing a document closes the menu
     fireEvent.click(await screen.findByRole('link', { name: 'Garden plan' }));
     expect(sidebar.className).not.toContain('sidebar-open');
     expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
 
-    // Escape closes it too, and returns focus to the menu button
     fireEvent.click(toggle);
     fireEvent.keyDown(sidebar, { key: 'Escape' });
     expect(sidebar.className).not.toContain('sidebar-open');
@@ -571,7 +549,6 @@ describe('folders', () => {
         .getAllByRole('option')
         .map((option) => option.textContent);
 
-    // A folder can't go inside itself or its own subfolders.
     await screen.findByLabelText('Inside');
     expect(optionLabels()).toEqual(['My documents']);
 
@@ -617,7 +594,6 @@ describe('starred documents', () => {
     fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  // The "Starred" group at the top of the directory, with its shortcuts.
   function starredGroup() {
     return within(directory().getByRole('button', { name: 'Starred' }).closest('li'));
   }
@@ -741,7 +717,6 @@ describe('document backgrounds', () => {
     fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  // The image behind the document, or null when there is none.
   function backdropImage() {
     return document.querySelector('.document-backdrop')?.style.backgroundImage ?? null;
   }

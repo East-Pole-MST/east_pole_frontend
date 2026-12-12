@@ -17,31 +17,25 @@
   --color-surface: #f1f3ef;
   --color-canvas: #ffffff;
 
-  /* typography */
   --color-text: var(--ink);
   --color-text-muted: var(--muted);
   --color-text-inverse: #ffffff;
 
-  /* borders and dividers */
   --color-border: var(--line);
   --color-border-strong: #7b877e;
 
-  /* brand and accents */
   --color-accent: var(--green);
   --color-accent-hover: #274d38;
   --color-on-accent: #ffffff;
 
-  /* interactive states*/
   --color-hover: #e6ebe5;
   --color-selection: #dfede3;
   --color-selection-text: #244d34;
   --color-focus: #36764e;
 
-  /* disabled controls */
   --color-disabled: #dde2dc;
   --color-disabled-text: #69736b;
 
-  /* editor-specific colors */
   --color-editor-background: var(--color-canvas);
   --color-editor-text: var(--color-text);
   --color-editor-caret: var(--color-accent);
@@ -109,14 +103,11 @@ textarea:focus-visible {
   display: grid;
   width: 32px;
   height: 32px;
-  /*aspect-ratio: 1;*/
   place-items: center;
   border-radius: 6px;
   background-color: var(--color-accent);
   color: var(--color-on-accent);
   font-family: Georgia, serif;
-  /*font-size: 17px;
-  font-weight: 400;*/
   flex-shrink: 0;
 }
 
@@ -378,7 +369,6 @@ textarea:focus-visible {
   }
 }
 
-/* ----Added change-----*/
 .app-shell, .app-shell * {
   box-sizing: border-box;
 }
@@ -387,19 +377,14 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
-  /* Added for mobile responsiveness */
   width: 100%;
   max-width: 100%;
 }
 
-/*------Sidebar changes------*/
 .sidebar {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /*position: sticky;*/
-  /*top: 0;*/
-  /*height: 100vh;*/
   min-width: 0;
   padding: 16px 12px;
   border-right: 1px solid #d1d5db;
@@ -410,7 +395,6 @@ textarea:focus-visible {
 
 .sidebar-brand {
   display: flex;
-  /*width: fit-content;*/
   align-items: center;
   gap: 10px;
   padding: 8px;
@@ -576,8 +560,6 @@ textarea:focus-visible {
   border-radius: 2px;
 }
 
-/* Starred documents: a star on the right of each document row, and a "Starred" group of
-   shortcuts at the top of the tree. */
 :root {
   --color-star: #a86f12;
 }
@@ -610,7 +592,6 @@ textarea:focus-visible {
   opacity: 0;
 }
 
-/* Unstarred stars stay out of the way until the row is pointed at or focused. */
 .tree-document-row:hover .tree-star,
 .tree-document-row:focus-within .tree-star,
 .tree-document-row:has(a.active) .tree-star,
@@ -1124,7 +1105,6 @@ textarea:focus-visible {
   line-height: 1.9;
 }
 
-/* Images in the text. Private uploads show once their signed URL arrives. */
 .markdown-canvas img.document-image {
   display: block;
   max-width: 100%;
@@ -1157,7 +1137,6 @@ textarea:focus-visible {
   margin-top: 0;
 }
 
-/* Editor headings */
 .markdown-canvas h1,
 .markdown-canvas h2,
 .markdown-canvas h3,
@@ -1172,7 +1151,6 @@ textarea:focus-visible {
   color: var(--color-selection-text);
 }
 
-/* Links */
 .markdown-canvas a {
   color: var(--color-editor-link);
   text-decoration: underline;
@@ -1182,38 +1160,32 @@ textarea:focus-visible {
   color: var(--color-accent-hover);
 }
 
-/* Blockquotes */
 .markdown-canvas blockquote {
   color: var(--color-editor-quote);
   border-inline-start: 3px solid var(--color-accent);
 }
 
-/* Inline code */
 .markdown-canvas code {
   color: var(--color-text);
   background-color: var(--color-editor-code);
 }
 
-/* Code blocks */
 .markdown-canvas pre {
   background-color: var(--color-editor-code);
   color: var(--color-text);
   border-color: var(--color-border);
 }
 
-/* Horizontal dividers */
 .markdown-canvas hr {
   border: 0;
   border-top: 1px solid var(--color-border);
 }
 
-/* Editor keyboard focus */
 .markdown-canvas .tiptap:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Shared application controls */
 .ui-button {
   display: inline-flex;
   align-items: center;
@@ -1228,7 +1200,6 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
-/* Primary button */
 .ui-button-primary {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
@@ -1238,7 +1209,6 @@ textarea:focus-visible {
   background-color: var(--color-accent-hover);
 }
 
-/* Secondary button */
 .ui-button-secondary {
   background-color: var(--color-canvas);
   color: var(--color-text);
@@ -1249,7 +1219,6 @@ textarea:focus-visible {
   background-color: var(--color-hover);
 }
 
-/* Disabled button */
 .ui-button:disabled {
   background-color: var(--color-disabled);
   color: var(color-disabled-text);
@@ -1257,7 +1226,6 @@ textarea:focus-visible {
   cursor: not-allowed;
 }
 
-/* Input fields */
 .ui-input {
   min-width: 0;
   max-width: 100%;
@@ -1355,7 +1323,6 @@ textarea:focus-visible {
   }
 }
 
-/* Added for mobile responsiveness */
 @media (max-width: 768px) {
 
   .app-shell {
@@ -1427,7 +1394,6 @@ textarea:focus-visible {
   }
 }
 
-/* Read from image: text recognized in an image (OCR) */
 .import-backdrop {
   position: fixed;
   inset: 0;
@@ -1518,17 +1484,13 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-/* Document backgrounds: the image fills the writing area behind the document. The
-   header and the bookmark rail stay solid; around the text the photo shows, and the
-   text itself sits on a sheet of paper so it stays easy to read. The image is fixed to
-   the window (so it doesn't stretch with a long document), and the page is layered
-   above it. */
+/* The image is fixed to the window; the text sits on a paper sheet to stay readable. */
 .document-backdrop {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  left: 260px; /* the sidebar's width */
+  left: 260px;
   z-index: var(--z-backdrop);
   background-color: var(--color-surface);
   background-position: center;
@@ -1646,7 +1608,6 @@ textarea:focus-visible {
   justify-self: start;
 }
 
-/* A file picker that looks like a page button (the input inside is visually hidden). */
 .file-button {
   position: relative;
   display: inline-flex;
@@ -1711,8 +1672,7 @@ textarea:focus-visible {
     left: 0;
   }
 
-  /* On small screens the image runs under the header and the open navigation, so
-     lift them above it. */
+  /* On small screens the image runs under the header and nav, so lift them. */
   .mobile-header,
   .sidebar {
     position: relative;
@@ -1729,27 +1689,19 @@ textarea:focus-visible {
     min-height: 44px;
   }
 }
-/* ------------------------------------------------------------------
-   Bookmarks (feat/bookmarks)
-
-   Layout: the document page is a two-column grid beside the sidebar. The header
-   panel spans both columns and never scrolls; only .document-body scrolls, so the
-   sidebar, the header and the bookmark rail are all locked in place.
-   ------------------------------------------------------------------ */
+/* Only .document-body scrolls; the sidebar, header and rail stay put. */
 
 :root {
-  --color-header: #f7f8f5;          /* sidebar colour (--color-surface) nudged lighter */
+  --color-header: #f7f8f5;
   --color-bookmark: #2f6fd0;
   --color-bookmark-hover: #235ba9;
   --bookmark-rail-width: 200px;
-  /* Stacking order: the page backdrop sits behind everything. */
   --z-backdrop: 0;
   --z-content: 1;
   --z-marker: 2;
   --z-rail: 3;
 }
 
-/* The shell fills the viewport and never scrolls; each region scrolls itself. */
 .app-shell {
   height: 100dvh;
   min-height: 0;
@@ -1771,9 +1723,7 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
-/* Three regions: header panel, bookmark rail, scrolling body.
-   Scoped to the editor: FolderPage also uses .document-page and keeps its own
-   single-column layout. */
+/* Scoped to the editor: FolderPage keeps its own layout. */
 .document-page-editor {
   width: auto;
   max-width: none;
@@ -1783,14 +1733,12 @@ textarea:focus-visible {
   grid-template-columns: var(--bookmark-rail-width) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
-  /* Right margin of the page: room for the dots that jut out of its edge. */
   --page-gutter: max(clamp(16px, 3vw, 40px), 34px);
 }
 
 .document-page-editor .document-header {
   grid-column: 1 / -1;
   grid-row: 1;
-  /* Left padding matches the body text column, right padding the body's own. */
   padding: 10px var(--page-gutter) 14px calc(var(--bookmark-rail-width) + 46px);
   background: var(--color-header);
   border-bottom: 1px solid var(--color-border);
@@ -1809,13 +1757,9 @@ textarea:focus-visible {
   grid-column: 2;
   grid-row: 2;
   overflow-y: auto;
-  /* The left padding keeps the text off the rail; the right one matches the header
-     and leaves the margin that the bookmark dots jut into. */
   padding: 24px var(--page-gutter) 96px 46px;
 }
 
-/* A readable measure, centred, with room on both sides. The header uses the same
-   box as the body, so the title lines up with the text. */
 .document-page-editor .document-toolbar,
 .document-page-editor .document-title,
 .document-page-editor .document-body > .markdown-canvas {
@@ -1824,11 +1768,10 @@ textarea:focus-visible {
   margin-right: auto;
 }
 
-/* ---- The rail of bookmark buttons ---- */
 .bookmark-rail {
   grid-column: 1;
   grid-row: 2;
-  overflow: hidden;               /* locked: the rail never scrolls */
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1837,7 +1780,6 @@ textarea:focus-visible {
   border-right: 1px solid var(--color-border);
 }
 
-/* The column's title: a bookmark icon and the word "Bookmarks". */
 .bookmark-rail-heading {
   display: flex;
   flex: none;
@@ -1873,7 +1815,7 @@ textarea:focus-visible {
   gap: 10px;
 }
 
-/* Filled box: keeps the label readable whatever the page backdrop becomes. */
+/* Filled so labels stay readable over any backdrop. */
 .bookmark-card {
   display: flex;
   align-items: center;
@@ -1902,7 +1844,6 @@ textarea:focus-visible {
   color: var(--color-accent);
 }
 
-/* The same blue dot the page margin uses, so the two read as one thing. */
 .bookmark-swatch {
   flex: none;
   width: 10px;
@@ -1933,37 +1874,31 @@ textarea:focus-visible {
   color: #9a3b2e;
 }
 
-/* ---- The dots in the page margin ---- */
-
-/* The page box the dots are positioned against. */
 .markdown-canvas {
   position: relative;
 }
 
-/* The widget decoration is only an anchor: it takes no space and draws nothing. Its
-   box is the line it sits on, which is what the dot in the margin lines up with. */
+/* Only an anchor: takes no space, draws nothing. */
 .bookmark-marker {
   display: inline;
 }
 
-/* Spans the page box, so a dot can be placed at its anchor's height. */
 .bookmark-gutter {
   position: absolute;
   top: 0;
   right: 0;
   width: 0;
   height: 100%;
-  z-index: var(--z-marker);        /* above the page backdrop */
-  pointer-events: none;            /* only the dots themselves take clicks */
+  z-index: var(--z-marker);
+  pointer-events: none;
 }
 
-/* A blue dot that juts out of the page's right-hand edge, beside its line. */
 .bookmark-dot {
   position: absolute;
   right: -26px;
   width: 14px;
   height: 14px;
-  margin-top: -7px;                /* centres the dot on the line it marks */
+  margin-top: -7px;                /* Centres the dot on its line. */
   padding: 0;
   border: 2px solid var(--color-editor-background);
   border-radius: 50%;
@@ -1981,25 +1916,17 @@ textarea:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-/* Non-document pages (documents, folders, settings) scroll inside the content
-   column, so the sidebar and the shell stay put. */
 .route-content {
   height: 100%;
   overflow-y: auto;
 }
 
-/* The document page never scrolls as a whole; only its body does. */
 .route-content-document {
   overflow: hidden;
   padding: 0;
 }
 
-/* Small screens: one column. The header, the bookmarks (a row of cards that scrolls
-   sideways) and the text scroll together, so the header, whose buttons wrap onto
-   several lines here, doesn't hold half the screen. */
 @media (max-width: 768px) {
-  /* The shell is a column here (mobile header, then the page), so the page takes
-     whatever height the header leaves. */
   .route-content,
   .route-content-document {
     flex: 1 1 auto;

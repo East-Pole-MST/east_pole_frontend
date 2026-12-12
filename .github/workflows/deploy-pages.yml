@@ -1,9 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Publishes the app at https://<owner>.github.io/<repository>/ whenever main changes.
-# Setup (once): Settings → Pages → Source: "GitHub Actions", and the repository
-# variables VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY under
-# Settings → Secrets and variables → Actions → Variables. See README → Deployment.
+# Setup: see README → Deployment.
 
 on:
   push:
@@ -15,7 +12,6 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time; let a running one finish rather than cancel it.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -55,15 +51,12 @@ jobs:
 
       - name: Build
         env:
-          # "/east_pole_frontend" for a project site; empty for a custom domain.
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build
 
-      # GitHub Pages has no single-page-app fallback. It serves 404.html for any
-      # unknown path, so a copy of the app there makes links like
-      # /east_pole_frontend/documents/<id> work when opened directly or refreshed.
+      # Pages has no SPA fallback; 404.html makes deep links work.
       - name: Serve the app for every route
         run: cp dist/index.html dist/404.html
 

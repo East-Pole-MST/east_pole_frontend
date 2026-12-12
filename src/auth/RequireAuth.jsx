@@ -9,8 +9,6 @@ export function AuthLoading() {
   );
 }
 
-// Wraps the routes that need a signed-in user. Signed-out visitors go to /login,
-// which sends them back to the page they asked for after they sign in.
 export default function RequireAuth() {
   const { session, loading } = useAuth();
   const location = useLocation();
