@@ -116,8 +116,8 @@ src/
 	style.css       Responsive application styles
 	assets/         Example background photos and their credits
 	auth/           Session handling and the signed-in route guard
-	components/     App layout, sidebar directory and the Markdown editor
-	documents/      Document list state and autosave
+	components/     App layout, sidebar directory, Markdown editor, bookmarks and dialogs
+	documents/      Document and folder state, autosave, bookmarks and backgrounds
 	pages/          Route pages
 	services/       Routes and Supabase queries
 	utils/          The shared Supabase client
