@@ -141,7 +141,7 @@ If the variables are missing, the workflow stops with an error instead of publis
 
 ## Continuous integration
 
-GitHub Actions runs the test suite and production build on pull requests targeting `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR workflow and repository merge requirements.
+GitHub Actions runs the test suite and production build on pull requests targeting `main` and on every push to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR workflow and repository merge requirements.
 
 ## Contributing
 
