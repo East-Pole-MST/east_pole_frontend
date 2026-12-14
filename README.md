@@ -9,7 +9,7 @@ The database, security rules and Edge Functions live in a separate repository, [
 ## Built with
 
 - React 19 and React Router, bundled with Vite
-- Tiptap for the Markdown editor, and Material UI
+- Tiptap for the Markdown editor
 - Supabase for sign-in, the database, image storage and Edge Functions
 - Vitest and Testing Library for the tests
 
