@@ -69,7 +69,7 @@ Documents are rows in the `documents` table in Supabase: a title and Markdown co
 - **Images:** uploads go to the private `attachments` bucket in Supabase Storage, under `<user id>/backgrounds/` for backgrounds and `<user id>/images/` for images in the text. Storage policies let each user upload, list, open and delete only their own files, and the bucket itself refuses other file types and anything over 5 MB. The app shows uploads through signed URLs that expire after an hour. The example photos ship with the app in `src/assets/backgrounds/` (from Unsplash; see `CREDITS.md` there).
 - **Code:** `src/services/documents.js`, `src/services/folders.js` and `src/services/images.js` hold every Supabase query. `src/documents/DocumentsProvider.jsx` keeps the folder and document lists (`useDocuments()`), `src/documents/tree.js` arranges them into the sidebar tree, `src/documents/backgrounds.js` lists the example photos and reads background values, and `src/documents/useAutosave.js` handles saving.
 
-The `documents` and `folders` tables must exist in the Supabase project before this works. If it doesn't, the sidebar shows "Couldn't load your documents".
+The `documents` and `folders` tables must exist in the Supabase project before this works. If they don't, the sidebar shows "Couldn't load your documents".
 
 Text in a picture can be brought into a document with **Read from image**: see [Read text from an image](#read-text-from-an-image-ocr).
 
