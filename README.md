@@ -20,9 +20,11 @@ The database, security rules and Edge Functions live in a separate repository, [
 
 ## Getting started
 
-1. Install dependencies:
+1. Clone the repository and install dependencies:
 
    ```sh
+   git clone https://github.com/East-Pole-MST/east_pole_frontend.git
+   cd east_pole_frontend
    npm install
    ```
 
