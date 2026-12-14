@@ -4,6 +4,8 @@
 
 East Pole is the React frontend for a calm, straightforward text editor. Signed-in writers create, edit, rename and delete Markdown documents, organize them in folders, and leave named **bookmarks** at the spots they want to return to. They can star the documents they use most, put pictures in the text, set a photo behind a document, and turn a picture of text into Markdown with **Read from image**. Everything is saved to their account in Supabase as they type.
 
+The database, security rules and Edge Functions live in a separate repository, [east_pole_backend](https://github.com/East-Pole-MST/east_pole_backend).
+
 ## Built with
 
 - React 19 and React Router, bundled with Vite
