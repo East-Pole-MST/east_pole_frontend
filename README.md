@@ -111,8 +111,10 @@ The image is read by a third-party OCR service (OCR.space), so avoid private or 
 ```text
 src/
 	App.jsx         Providers and routes
+	App.test.jsx    Tests for the whole app
 	main.jsx        React application entry point
 	style.css       Responsive application styles
+	assets/         Example background photos and their credits
 	auth/           Session handling and the signed-in route guard
 	components/     App layout, sidebar directory and the Markdown editor
 	documents/      Document list state and autosave
