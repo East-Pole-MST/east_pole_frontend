@@ -1,6 +1,6 @@
 # East Pole
 
-**Live site:** https://east-pole-mst.github.io/east_pole_frontend/
+**Live site (easiest option):** https://east-pole-mst.github.io/east_pole_frontend/
 
 East Pole is the a simple, and easy to use text editor that's meant to help writers, researchers, and other people who deal with complex documents. 
 
