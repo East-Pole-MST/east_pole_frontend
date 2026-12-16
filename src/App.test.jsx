@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
-
 const fakeAuth = vi.hoisted(() => {
   const listeners = new Set();
   let session = null;
@@ -15,7 +14,6 @@ const fakeAuth = vi.hoisted(() => {
     },
     onAuthStateChange: vi.fn((listener) => {
       listeners.add(listener);
-      // Like the real client, report the stored session asynchronously.
       Promise.resolve().then(() => listener('INITIAL_SESSION', session));
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
     }),
@@ -24,7 +22,6 @@ const fakeAuth = vi.hoisted(() => {
       emit('SIGNED_IN');
       return { data: { session, user: session.user }, error: null };
     }),
-    // Email confirmation is on, so sign-up returns a user but no session.
     signUp: vi.fn(async ({ email }) => ({ data: { session: null, user: { email } }, error: null })),
     signOut: vi.fn(async () => {
       session = null;
@@ -33,7 +30,6 @@ const fakeAuth = vi.hoisted(() => {
     }),
   };
 });
-
 
 const fakeDb = vi.hoisted(() => {
   let tables = { documents: [], folders: [], bookmarks: [] };
@@ -65,7 +61,6 @@ const fakeDb = vi.hoisted(() => {
     } else {
       result = tables[table].filter(matches).sort((a, b) => a.created_at.localeCompare(b.created_at));
     }
-
 
     const columns = query.columns === '*' ? null : query.columns.split(',').map((column) => column.trim());
     result = result.map((row) =>
@@ -137,7 +132,6 @@ const fakeDb = vi.hoisted(() => {
   };
 });
 
-
 const fakeStorage = vi.hoisted(() => {
   let files = [];
   let nextId = 1;
@@ -198,7 +192,6 @@ const fakeStorage = vi.hoisted(() => {
       Object.keys(failures).forEach((op) => delete failures[op]);
     },
     files: () => files,
-    // Makes the next call of this kind fail: 'list', 'upload', 'sign' or 'remove'.
     failNext(op) {
       failures[op] = { message: 'Network request failed' };
     },
@@ -261,11 +254,9 @@ const MORNING = {
   created_at: '2026-12-03T09:00:00.000Z',
 };
 
-// Long enough for the autosave delay plus the save itself.
 const SAVE_TIMEOUT = { timeout: 3000 };
 
 beforeEach(() => {
-
   const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
   const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
   Range.prototype.getClientRects = emptyRects;
@@ -300,7 +291,6 @@ function directory() {
   return within(screen.getByRole('navigation', { name: 'Document directory' }));
 }
 
-// The sidebar list item for a folder, which holds everything inside it.
 function folderItem(name) {
   return within(directory().getByRole('link', { name }).closest('li'));
 }
@@ -337,7 +327,6 @@ describe('document workspace', () => {
   });
 
   it('does not save a document just because it was opened', async () => {
-
     fakeDb.rows('bookmarks').push({
       id: 'bookmark-1',
       document_id: GARDEN.id,
@@ -352,7 +341,6 @@ describe('document workspace', () => {
     await openDocument('Garden plan');
 
     expect(await screen.findByRole('button', { name: 'Beds' })).toBeTruthy();
-    // Longer than the autosave delay.
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     expect(screen.getByText('Saved')).toBeTruthy();
@@ -454,12 +442,10 @@ describe('document workspace', () => {
     expect(sidebar.className).toContain('sidebar-open');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
 
-    // Choosing a document closes the menu
     fireEvent.click(await screen.findByRole('link', { name: 'Garden plan' }));
     expect(sidebar.className).not.toContain('sidebar-open');
     expect((await screen.findByLabelText('Title')).value).toBe('Garden plan');
 
-    // Escape closes it too, and returns focus to the menu button
     fireEvent.click(toggle);
     fireEvent.keyDown(sidebar, { key: 'Escape' });
     expect(sidebar.className).not.toContain('sidebar-open');
@@ -562,7 +548,6 @@ describe('folders', () => {
         .getAllByRole('option')
         .map((option) => option.textContent);
 
-    // A folder can't go inside itself or its own subfolders.
     await screen.findByLabelText('Inside');
     expect(optionLabels()).toEqual(['My documents']);
 
@@ -608,7 +593,6 @@ describe('starred documents', () => {
     fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  // The "Starred" group at the top of the directory, with its shortcuts.
   function starredGroup() {
     return within(directory().getByRole('button', { name: 'Starred' }).closest('li'));
   }
@@ -732,7 +716,6 @@ describe('document backgrounds', () => {
     fakeAuth.setSession({ user: { id: USER_ID, email: EMAIL } });
   });
 
-  // The image behind the document, or null when there is none.
   function backdropImage() {
     return document.querySelector('.document-backdrop')?.style.backgroundImage ?? null;
   }
