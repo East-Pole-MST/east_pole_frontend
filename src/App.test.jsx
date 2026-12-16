@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
-// A stand-in for supabase.auth, so the tests never call the real Supabase project
-// and run without a .env file (as in CI).
+
 const fakeAuth = vi.hoisted(() => {
   const listeners = new Set();
   let session = null;
@@ -35,9 +34,7 @@ const fakeAuth = vi.hoisted(() => {
   };
 });
 
-// A stand-in for the `documents` and `folders` tables and the delete_folder
-// database function, supporting the query chains that src/services/ uses.
-// Row-Level Security isn't modelled: every row belongs to the signed-in test user.
+
 const fakeDb = vi.hoisted(() => {
   let tables = { documents: [], folders: [], bookmarks: [] };
   let nextId = 1;
@@ -69,8 +66,7 @@ const fakeDb = vi.hoisted(() => {
       result = tables[table].filter(matches).sort((a, b) => a.created_at.localeCompare(b.created_at));
     }
 
-    // Like PostgREST, return only the columns asked for. A column the seed rows leave
-    // out (such as starred_at) still exists in the database, so it comes back as null.
+
     const columns = query.columns === '*' ? null : query.columns.split(',').map((column) => column.trim());
     result = result.map((row) =>
       columns ? Object.fromEntries(columns.map((column) => [column, row[column] ?? null])) : { ...row },
@@ -84,7 +80,6 @@ const fakeDb = vi.hoisted(() => {
     return { data: result, error: null };
   }
 
-  // Same steps as the delete_folder function in east_pole_backend's migrations.
   function deleteFolder(id) {
     const failure = takeFailure('rpc');
     if (failure) return { data: null, error: failure };
@@ -113,7 +108,7 @@ const fakeDb = vi.hoisted(() => {
     },
     rows: (table = 'documents') => tables[table],
     row: (table, id) => tables[table].find((row) => row.id === id),
-    // Makes the next call of this kind fail: 'select', 'insert', 'update', 'delete' or 'rpc'.
+
     failNext(op) {
       failures[op] = { message: 'Network request failed' };
     },
@@ -142,9 +137,7 @@ const fakeDb = vi.hoisted(() => {
   };
 });
 
-// A stand-in for Supabase Storage's private "attachments" bucket: files are kept in
-// memory, and signed URLs look like https://storage.test/<path>?token=signed.
-// Storage policies aren't modelled: every file belongs to the signed-in test user.
+
 const fakeStorage = vi.hoisted(() => {
   let files = [];
   let nextId = 1;
@@ -272,8 +265,7 @@ const MORNING = {
 const SAVE_TIMEOUT = { timeout: 3000 };
 
 beforeEach(() => {
-  // jsdom has no layout; ProseMirror asks for rectangles when it scrolls the cursor
-  // into view (for example after inserting an image).
+
   const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
   const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
   Range.prototype.getClientRects = emptyRects;
@@ -345,8 +337,7 @@ describe('document workspace', () => {
   });
 
   it('does not save a document just because it was opened', async () => {
-    // Garden plan ends in a list, after which the editor adds an empty paragraph of its
-    // own. Loading the bookmarks redraws the editor, and that must not count as an edit.
+
     fakeDb.rows('bookmarks').push({
       id: 'bookmark-1',
       document_id: GARDEN.id,
