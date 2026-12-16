@@ -17,10 +17,9 @@ East Pole is the a simple, and easy to use text editor that's meant to help writ
 
 ## To Start
 
-1. Clone the repo and install dependencies:
+1. Unzip the repo, then install dependencies:
 
    ```sh
-   git clone https://github.com/East-Pole-MST/east_pole_frontend.git
    cd east_pole_frontend
    npm install
    ```
@@ -31,15 +30,15 @@ East Pole is the a simple, and easy to use text editor that's meant to help writ
    cp .env.example .env
    ```
 
-   Fill in `VITE_SUPABASE_PUBLISHABLE_KEY` from Discord or Supabase Dashboard -> Project Settings -> API Keys. Use the publishable key. 
+These details are not private or sensitive, so for convenience, this fully sets up your .env. This doesn't let you run the backend, though, so functionality is limited; if you want to do that, just use the live server link (see our documentation for that), as passing sensitive keys over email or canvas isn't very secure. 
 
-3. Start it:
+4. Start it:
 
    ```sh
    npm run dev
    ```
 
-   Restart it after changing `.env`. 
+   Restart it after changing `.env` to make sure its actually read. 
 
 ## Accounts and sign-in
 
