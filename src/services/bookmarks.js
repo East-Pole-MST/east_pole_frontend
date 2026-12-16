@@ -1,12 +1,6 @@
 import { supabase } from '../utils/supabase.js';
 
-// Reads and writes rows in the `bookmarks` table (defined in east_pole_backend's
-// migrations). Row-Level Security limits every query to the signed-in user's own
-// bookmarks, so these functions never filter by owner themselves.
-//
-// A bookmark records where it sits in the document text as a character offset plus
-// the text that followed it, so it can be found again after the document has been
-// edited. Each function returns plain data or throws the Supabase error.
+// RLS limits every query to the user's own rows.
 
 const BOOKMARK_COLUMNS = 'id, document_id, anchor_offset, anchor_text, anchor_prefix, label, created_at';
 

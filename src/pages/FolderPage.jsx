@@ -46,7 +46,7 @@ function FolderView({ folder }) {
   const { status, queue, retry, discard } = useAutosave((changes) => updateFolder(folder.id, changes));
   const [name, setName] = useState(folder.name);
   const [parentId, setParentId] = useState(folder.parent_id ?? '');
-  const [busy, setBusy] = useState(null); // 'document' | 'folder' | 'delete' | null
+  const [busy, setBusy] = useState(null);
   const [failure, setFailure] = useState(null);
   const nameInput = useRef(null);
 
@@ -54,13 +54,12 @@ function FolderView({ folder }) {
   const folderDocuments = documents.filter((doc) => doc.folder_id === folder.id);
   const isEmpty = subfolders.length === 0 && folderDocuments.length === 0;
 
-  // A folder that was just created: put the cursor in its name, ready to type over.
   useEffect(() => {
     if (folder.name === 'New folder' && isEmpty) {
       nameInput.current?.focus();
       nameInput.current?.select();
     }
-    // Only when the page opens, not on every change.
+    // Only on open.
   }, []);
 
   function handleNameChange(event) {

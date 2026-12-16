@@ -5,18 +5,12 @@ import * as foldersService from '../services/folders.js';
 
 const DocumentsContext = createContext(null);
 
-// Holds the signed-in user's folders and document list for the sidebar, and keeps
-// them in step when anything is created, renamed, moved or deleted. Document
-// content is loaded and saved by the document page itself, not kept here.
-//
-// Pages save title, name and location changes through useAutosave, and call
-// patchDocument / patchFolder so the sidebar shows the change right away.
 export function DocumentsProvider({ children }) {
   const { user } = useAuth();
   const userId = user?.id;
   const [documents, setDocuments] = useState([]);
   const [folders, setFolders] = useState([]);
-  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+  const [status, setStatus] = useState('loading');
   const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
@@ -55,8 +49,7 @@ export function DocumentsProvider({ children }) {
     setDocuments((current) => current.map((doc) => (doc.id === id ? { ...doc, ...changes } : doc)));
   }, []);
 
-  // Stars save straight away (no autosave delay). The sidebar updates first and
-  // goes back to how it was if the save fails; the error is passed on to the caller.
+  // Saved immediately; the sidebar updates first and reverts if the save fails.
   const setStarred = useCallback(
     async (id, starred) => {
       const previous = documents.find((doc) => doc.id === id)?.starred_at ?? null;
@@ -90,7 +83,7 @@ export function DocumentsProvider({ children }) {
     setFolders((current) => current.map((folder) => (folder.id === id ? { ...folder, ...changes } : folder)));
   }, []);
 
-  // Mirrors the delete_folder database function: what was inside moves up a level.
+  // Mirrors the delete_folder database function.
   const deleteFolder = useCallback(
     async (id) => {
       const parentId = folders.find((folder) => folder.id === id)?.parent_id ?? null;

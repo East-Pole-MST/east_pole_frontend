@@ -4,11 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ImportImageDialog from './ImportImageDialog.jsx';
 import MarkdownCanvas from './markdownCanvas.jsx';
 
-// The dialog imports the OCR service, which imports the Supabase client. Stub it so the
-// tests run without a .env file (as in CI); `recognize` is injected in each test.
+// Stub Supabase so tests run without a .env.
 vi.mock('../utils/supabase.js', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 
-// Mocked OCR results; no network and no Supabase.
 const RESULT = { markdown: '# Meeting Notes\n\nBuy milk', text: 'x', empty: false, warnings: [], uncertain: [] };
 
 function png(name = 'note.png') {
@@ -18,7 +16,7 @@ function png(name = 'note.png') {
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:preview');
   URL.revokeObjectURL = vi.fn();
-  // jsdom has no layout; ProseMirror asks for rectangles when it scrolls the cursor into view.
+  // jsdom has no layout; ProseMirror needs rects to scroll the cursor into view.
   const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} });
   const emptyRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
   Range.prototype.getClientRects = emptyRects;
@@ -26,7 +24,6 @@ beforeEach(() => {
   Element.prototype.getClientRects = emptyRects;
 });
 
-// Text inside the editor only (the harness also prints the saved Markdown in an <output>).
 const inEditor = () => within(document.querySelector('.markdown-canvas'));
 
 afterEach(() => cleanup());
@@ -35,7 +32,6 @@ function chooseFile(file) {
   fireEvent.change(screen.getByLabelText(/Image \(PNG or JPEG/), { target: { files: [file] } });
 }
 
-// The dialog wired to a real editor, like DocumentDetailsPage does.
 function Harness({ recognize, initial = '' }) {
   const canvasRef = useRef(null);
   const [open, setOpen] = useState(true);

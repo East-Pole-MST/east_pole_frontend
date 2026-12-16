@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anchorAt, documentText, positionForAnchor, positionForOffset } from './bookmarkAnchors.js';
 
-// The anchor helpers only use textBetween/content.size, so a plain string stands in
-// for a ProseMirror document: positions and offsets are the same thing here.
+// A plain string stands in for a ProseMirror doc: positions equal offsets.
 function fakeDoc(text) {
   return {
     content: { size: text.length },
@@ -43,14 +42,14 @@ describe('bookmark anchors', () => {
 
   it('keeps a bookmark made at the end of a line on that line', () => {
     const doc = fakeDoc(TEXT);
-    const anchor = anchorAt(doc, 16); // after "gamma", before the line break
+    const anchor = anchorAt(doc, 16);
     const stored = bookmark({ anchor_offset: anchor.anchorOffset, anchor_text: anchor.anchorText });
     expect(positionForAnchor(doc, stored)).toBe(16);
   });
 
   it('keeps a bookmark made just before a space where it was made', () => {
     const doc = fakeDoc(TEXT);
-    const anchor = anchorAt(doc, 5); // after "Alpha"
+    const anchor = anchorAt(doc, 5);
     const stored = bookmark({ anchor_offset: anchor.anchorOffset, anchor_text: anchor.anchorText });
     expect(positionForAnchor(doc, stored)).toBe(5);
   });

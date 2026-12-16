@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as bookmarksService from '../services/bookmarks.js';
 
-// Loads one document\'s bookmarks and keeps them in step when one is added or
-// removed. A failure (for example a database without the table yet) is reported as
-// a status rather than thrown, so the document page keeps working.
+// Failures become a status, not a throw, so the page keeps working.
 export function useBookmarks(documentId, ownerId) {
   const [bookmarks, setBookmarks] = useState([]);
-  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+  const [status, setStatus] = useState('loading');
 
   useEffect(() => {
     let cancelled = false;
