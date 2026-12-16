@@ -30,7 +30,7 @@ East Pole is the a simple, and easy to use text editor that's meant to help writ
    cp .env.example .env
    ```
 
-These details are not private or sensitive, so for convenience, this fully sets up your .env. This doesn't let you run the backend, though, so functionality is limited; if you want to do that, just use the live server link (see our documentation for that), as passing sensitive keys over email or canvas isn't very secure. 
+These details are not private or sensitive, so for convenience, this fully sets up your .env. 
 
 4. Start it:
 
