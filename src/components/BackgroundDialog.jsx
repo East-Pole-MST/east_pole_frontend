@@ -2,22 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { STOCK_BACKGROUNDS, stockBackground, uploadBackground } from '../documents/backgrounds.js';
 import { deleteImage, getImageUrls, IMAGE_TYPES, listImages, uploadImage, validateImage } from '../services/images.js';
 
-// Picks a document's background: none, one of the example photos, or one of the
-// user's own images. Choosing (or uploading) applies it and closes the dialog.
-//
-// Props:
-//   userId                  the signed-in user, whose images are listed
-//   current                 the document's background value (see documents/backgrounds.js)
-//   onChoose(value)         value is "stock:<id>", "upload:<path>" or null
-//   onImageDeleted(value)   after one of the user's images is deleted
-//   onClose()
 export default function BackgroundDialog({ userId, current, onChoose, onImageDeleted, onClose }) {
   const titleId = useId();
   const examplesId = useId();
   const yoursId = useId();
   const dialogRef = useRef(null);
-  const [images, setImages] = useState([]); // [{ path, name, url }]
-  const [status, setStatus] = useState('loading'); // loading | ready | error
+  const [images, setImages] = useState([]);
+  const [status, setStatus] = useState('loading');
   const [reloadCount, setReloadCount] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(null);

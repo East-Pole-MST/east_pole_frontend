@@ -17,31 +17,25 @@
   --color-surface: #f1f3ef;
   --color-canvas: #ffffff;
 
-  /* typography */
   --color-text: var(--ink);
   --color-text-muted: var(--muted);
   --color-text-inverse: #ffffff;
 
-  /* borders and dividers */
   --color-border: var(--line);
   --color-border-strong: #7b877e;
 
-  /* brand and accents */
   --color-accent: var(--green);
   --color-accent-hover: #274d38;
   --color-on-accent: #ffffff;
 
-  /* interactive states*/
   --color-hover: #e6ebe5;
   --color-selection: #dfede3;
   --color-selection-text: #244d34;
   --color-focus: #36764e;
 
-  /* disabled controls */
   --color-disabled: #dde2dc;
   --color-disabled-text: #69736b;
 
-  /* editor-specific colors */
   --color-editor-background: var(--color-canvas);
   --color-editor-text: var(--color-text);
   --color-editor-caret: var(--color-accent);
@@ -109,14 +103,11 @@ textarea:focus-visible {
   display: grid;
   width: 32px;
   height: 32px;
-  /*aspect-ratio: 1;*/
   place-items: center;
   border-radius: 6px;
   background-color: var(--color-accent);
   color: var(--color-on-accent);
   font-family: Georgia, serif;
-  /*font-size: 17px;
-  font-weight: 400;*/
   flex-shrink: 0;
 }
 
@@ -378,7 +369,6 @@ textarea:focus-visible {
   }
 }
 
-/* ----Added change-----*/
 .app-shell, .app-shell * {
   box-sizing: border-box;
 }
@@ -387,19 +377,14 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
-  /* Added for mobile responsiveness */
   width: 100%;
   max-width: 100%;
 }
-
 
 .sidebar {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  /*position: sticky;*/
-  /*top: 0;*/
-  /*height: 100vh;*/
   min-width: 0;
   padding: 16px 12px;
   border-right: 1px solid #d1d5db;
@@ -410,7 +395,6 @@ textarea:focus-visible {
 
 .sidebar-brand {
   display: flex;
-  /*width: fit-content;*/
   align-items: center;
   gap: 10px;
   padding: 8px;
@@ -576,7 +560,6 @@ textarea:focus-visible {
   border-radius: 2px;
 }
 
-
 :root {
   --color-star: #a86f12;
 }
@@ -608,7 +591,6 @@ textarea:focus-visible {
   line-height: 1;
   opacity: 0;
 }
-
 
 .tree-document-row:hover .tree-star,
 .tree-document-row:focus-within .tree-star,
@@ -1123,7 +1105,6 @@ textarea:focus-visible {
   line-height: 1.9;
 }
 
-/* Images in the text. Private uploads show once their signed URL arrives. */
 .markdown-canvas img.document-image {
   display: block;
   max-width: 100%;
@@ -1156,7 +1137,6 @@ textarea:focus-visible {
   margin-top: 0;
 }
 
-/* Editor headings */
 .markdown-canvas h1,
 .markdown-canvas h2,
 .markdown-canvas h3,
@@ -1171,7 +1151,6 @@ textarea:focus-visible {
   color: var(--color-selection-text);
 }
 
-/* Links */
 .markdown-canvas a {
   color: var(--color-editor-link);
   text-decoration: underline;
@@ -1181,18 +1160,15 @@ textarea:focus-visible {
   color: var(--color-accent-hover);
 }
 
-/* Blockquotes */
 .markdown-canvas blockquote {
   color: var(--color-editor-quote);
   border-inline-start: 3px solid var(--color-accent);
 }
 
-
 .markdown-canvas code {
   color: var(--color-text);
   background-color: var(--color-editor-code);
 }
-
 
 .markdown-canvas pre {
   background-color: var(--color-editor-code);
@@ -1200,18 +1176,15 @@ textarea:focus-visible {
   border-color: var(--color-border);
 }
 
-
 .markdown-canvas hr {
   border: 0;
   border-top: 1px solid var(--color-border);
 }
 
-
 .markdown-canvas .tiptap:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-
 
 .ui-button {
   display: inline-flex;
@@ -1227,7 +1200,6 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
-
 .ui-button-primary {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
@@ -1236,7 +1208,6 @@ textarea:focus-visible {
 .ui-button-primary:hover:not(:disabled) {
   background-color: var(--color-accent-hover);
 }
-
 
 .ui-button-secondary {
   background-color: var(--color-canvas);
@@ -1248,14 +1219,12 @@ textarea:focus-visible {
   background-color: var(--color-hover);
 }
 
-
 .ui-button:disabled {
   background-color: var(--color-disabled);
   color: var(color-disabled-text);
   border-color: var(--color-border);
   cursor: not-allowed;
 }
-
 
 .ui-input {
   min-width: 0;
@@ -1354,9 +1323,7 @@ textarea:focus-visible {
   }
 }
 
-
 @media (max-width: 768px) {
-
   .app-shell {
     display: flex;
     flex-direction: column;
@@ -1516,13 +1483,12 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
-
 .document-backdrop {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  left: 260px; 
+  left: 260px;
   z-index: var(--z-backdrop);
   background-color: var(--color-surface);
   background-position: center;
@@ -1704,7 +1670,6 @@ textarea:focus-visible {
     left: 0;
   }
 
-
   .mobile-header,
   .sidebar {
     position: relative;
@@ -1722,9 +1687,8 @@ textarea:focus-visible {
   }
 }
 
-
 :root {
-  --color-header: #f7f8f5;          
+  --color-header: #f7f8f5;
   --color-bookmark: #2f6fd0;
   --color-bookmark-hover: #235ba9;
   --bookmark-rail-width: 200px;
@@ -1733,7 +1697,6 @@ textarea:focus-visible {
   --z-marker: 2;
   --z-rail: 3;
 }
-
 
 .app-shell {
   height: 100dvh;
@@ -1755,7 +1718,6 @@ textarea:focus-visible {
   padding: 0;
   overflow: hidden;
 }
-
 
 .document-page-editor {
   width: auto;
@@ -1796,7 +1758,6 @@ textarea:focus-visible {
   padding: 24px var(--page-gutter) 96px 46px;
 }
 
-
 .document-page-editor .document-toolbar,
 .document-page-editor .document-title,
 .document-page-editor .document-body > .markdown-canvas {
@@ -1805,11 +1766,10 @@ textarea:focus-visible {
   margin-right: auto;
 }
 
-
 .bookmark-rail {
   grid-column: 1;
   grid-row: 2;
-  overflow: hidden; 
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1817,7 +1777,6 @@ textarea:focus-visible {
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
 }
-
 
 .bookmark-rail-heading {
   display: flex;
@@ -1854,7 +1813,6 @@ textarea:focus-visible {
   gap: 10px;
 }
 
-
 .bookmark-card {
   display: flex;
   align-items: center;
@@ -1882,7 +1840,6 @@ textarea:focus-visible {
 .bookmark-jump:hover {
   color: var(--color-accent);
 }
-
 
 .bookmark-swatch {
   flex: none;
@@ -1914,16 +1871,13 @@ textarea:focus-visible {
   color: #9a3b2e;
 }
 
-
 .markdown-canvas {
   position: relative;
 }
 
-
 .bookmark-marker {
   display: inline;
 }
-
 
 .bookmark-gutter {
   position: absolute;
@@ -1931,17 +1885,16 @@ textarea:focus-visible {
   right: 0;
   width: 0;
   height: 100%;
-  z-index: var(--z-marker); 
-  pointer-events: none; 
+  z-index: var(--z-marker);
+  pointer-events: none;
 }
-
 
 .bookmark-dot {
   position: absolute;
   right: -26px;
   width: 14px;
   height: 14px;
-  margin-top: -7px;  
+  margin-top: -7px;
   padding: 0;
   border: 2px solid var(--color-editor-background);
   border-radius: 50%;
@@ -1965,15 +1918,12 @@ textarea:focus-visible {
   overflow-y: auto;
 }
 
-
 .route-content-document {
   overflow: hidden;
   padding: 0;
 }
 
-
 @media (max-width: 768px) {
-
   .route-content,
   .route-content-document {
     flex: 1 1 auto;

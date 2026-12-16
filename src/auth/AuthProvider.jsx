@@ -8,9 +8,6 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Supabase calls this with INITIAL_SESSION once it has read the stored session
-    // (or a confirmation link in the URL), then again on every sign-in, sign-out and
-    // token refresh. Keep it synchronous: awaiting other Supabase calls in here can deadlock.
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setLoading(false);
@@ -29,9 +26,6 @@ export function AuthProvider({ children }) {
         supabase.auth.signUp({
           email,
           password,
-          // The confirmation email links back to this app, including its base path
-          // (/east_pole_frontend/ on GitHub Pages). The URL must be listed under
-          // Supabase Dashboard → Authentication → URL Configuration → Redirect URLs.
           options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
         }),
       signOut: () => supabase.auth.signOut(),
